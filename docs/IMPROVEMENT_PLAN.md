@@ -1938,6 +1938,57 @@ and any page that loses a therapy whose only link to the gene was a mouse model 
 Implementation: `web/build.py` (`GENES_SPECIFIC`), `evaluation/r16_check.py` → `docs/R16_HUMAN_GENES.md`;
 DECISIONS P111.
 
+**Result (13-12-2026):** adopted and deployed (P111). 380 entries added on 238 pages; 0 of 20 wrong, removed subset 0 % where measurable.
+
+---
+
+## Registered 13-12-2026 (home PC, night), before any run: R17 (the gene must *cause* the disease, not be associated with it)
+
+**Origin.** R16 (P111) fixed most of it but not cerliponase alfa on Parkinson disease: TPP1 reaches that page through
+a more specific form with human evidence, and «associated with human evidence» is not «causes». An enzyme replacement
+works where the enzyme is deficient. GenCC (the Gene Curation Coalition, already in the repository for G1,
+`data/ext/gencc.parquet`, 6,751 supported gene–disease pairs) is the curated answer to exactly that question, and it
+gives TPP1 for neuronal ceroid lipofuscinosis and not for Parkinson disease, GBA for Gaucher disease, GLA for Fabry
+disease and SMN1 for spinal muscular atrophy.
+
+**Change, fixed now.** The gene test of R5, R9b and R5d — and only of those three — becomes: the therapy's gene must
+be **GenCC `supported`** for the page's disease, for one of its twins or for one of its descendants. Pages with **no
+GenCC-supported gene at all** are left alone, exactly as pages with no gene are left alone today, because there the
+source says nothing rather than no. Everything else is unchanged.
+
+**Criteria, fixed now (R5's, applied to what changes against R16).** (a) The entries this adds to the removals must
+hit below 5 % on the benchmark and on the areas, external reported, with the manual check deciding when fewer than 20
+fall in a test set; (b) 20 random newly removed website entries (seed 17), at most 2 wrong, where wrong = the drug is
+approved, a guideline treatment or in a phase 2–3 trial for that disease or a more specific form. **Also reported, and
+able to sink the item on its own:** the entries R16 removes that R17 would **bring back**, since GenCC's silence must
+not undo removals that are already right, and cerliponase alfa on Parkinson disease and pegademase on pancreatic
+ductal adenocarcinoma.
+
+Implementation: `web/build.py` (a GenCC-based gene set for `GENES_SPECIFIC`), `evaluation/r17_check.py` →
+`docs/R17_GENCC_GENES.md`; DECISIONS P112.
+
+**Result (13-12-2026):** not adopted (P112). 2 of the 5 newly removed benchmark candidates are hidden treatments (40 %, limit 5 %), and 61 correct removals would be brought back. R16 stays.
+
+---
+
+## Considered and **not** registered, 13-12-2026 (home PC, night): two ideas that have no source yet
+
+- **Photosensitisers out of the candidate lists.** Talaporfin appears on glioblastoma and on idiopathic pulmonary
+  fibrosis, porfimer sodium on Li-Fraumeni syndrome. They are photodynamic agents: without a laser aimed at the
+  lesion they do nothing. A rule in R9b's shape needs the class defined mechanically, and it cannot be: the ATC text
+  «photodynamic» gives 6 drugs but not talaporfin (no ATC in the graph) and not verteporfin (classed as an
+  antineovascularisation agent), and searching the current US labels for «laser light», «photodynamic therapy» or
+  «photoactivated» gives only aminolevulinic acid and porfimer sodium, because the others have no US label here.
+  Adding talaporfin by hand is curation without a paper trail. It needs a source for the class — DrugCentral's or
+  ChEMBL's mechanism of action would be the place to look.
+- **Antipsychotics on the epilepsies.** Loxapine is on the temporal lobe epilepsy page and antipsychotics lower the
+  seizure threshold, which would be a fifth row of `resources/class_warnings.csv`. The sentence has to be quoted from
+  a label, and the safety sections we hold for loxapine and chlorpromazine do not contain it (they may be beyond the
+  20,000 characters kept per section). It needs the full label text, not the cache.
+
+Still without any source after the night: thrombolytics on abdominal aortic aneurysm, and vigabatrin or lamotrigine
+on myoclonic-atonic epilepsy (R14 states why).
+
 ## What to update after each item
 
 DECISIONS (new entries P41…, one per item), STATUS, the Claude Doc of the preprint (re-export to

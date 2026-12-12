@@ -1,4 +1,4 @@
-# Project status and how to continue (updated 12-12-2026, night)
+# Project status and how to continue (updated 13-12-2026, after the overnight run)
 
 Hand-over document between sessions and computers. Read this first, then `README.md` and
 `docs/DECISIONS.md` (decision log with the validation status of every rule).
@@ -679,6 +679,46 @@ the review's diagnosis stands.
   candidates off 4,365 pages and about a quarter of them are right. Measured twice now, same answer: do not try again.
 - Noted while applying: in the exploratory «no use» list, drugs tied on score can swap places because `np.argsort` is
   not stable (1 entry of 129 changes). Cosmetic, pre-existing, not from R9b.
+
+## 12-13 December 2026, overnight (home PC)
+
+Eleven items registered and run in one night, each registered before it was run and judged by its own criteria. The
+goal was the pages the clinicians will open. **Released and deployed: R8g, R13c, R14 (the class half), R5d, R15,
+R16.** **Not released: R8d, R8e, R8f, R10, R17, R14's MED-RT half, R9c (not even registered).**
+
+| Item | What it does | Outcome |
+|---|---|---|
+| R10 (P102) | remove a candidate whose US label warns against the disease | **no**: flagged candidates hit *more* (69.9 % vs 35.1 %), 39 of 50 wrong |
+| R8d (P101) | predisposition syndromes out of the neoplastic set | **no**: 13 of 20 wrong, it hid the treatments of their own tumours |
+| R8e (P104) | hide a cancer drug when no disease bringing it is a tumour of the syndrome | **no**: 7 of 20 wrong (asks about the disease, not the drug) |
+| R8f (P105) | ask about the drug, with a wider tumour list | **no**: inert on Diamond-Blackfan, the case it was for |
+| **R8g (P106)** | the same cancer drugs go to a block that says they treat the syndrome's tumours, not the disease | **yes**: 398 entries on 43 pages, all 398 verified |
+| **R13c (P107)** | a candidate the drug's own US label already indicates becomes an approved use | **yes**: 80 pairs on 55 pages, 1 of 20 wrong (bar 1) |
+| **R5d (P108)** | antisense, siRNA and gene therapies only where their gene is the disease's | **yes**: 327 entries on 311 pages, 0 of 20 wrong |
+| **R14 (P109)** | sourced class warnings as a risk note | **half**: the 4 class rows yes; the 47 MED-RT notes **no** (misleading) |
+| **R15 (P110)** | pages with no candidate say why and show their trials and targets | **yes**: 4,445 pages, all verified |
+| **R16 (P111)** | the specific-therapy rules read human evidence only | **yes**: 380 more removals on 238 pages, 0 of 20 wrong |
+| R17 (P112) | the same, asking GenCC whether the gene *causes* the disease | **no**: 2 of 5 newly removed benchmark candidates were hidden treatments |
+
+**Two bugs fixed in the label reader** (`sources/drug_status.py`, shared with N4 and R10), both found by reading
+R13's sample: a name matched inside a longer hyphenated term («small cell lung carcinoma» inside «non-small cell lung
+carcinoma»), and the population of an indication was read as the indication («in adult patients with chronic kidney
+disease»). `data/ext/pair_label.parquet` and `drug_status.parquet` should be rebuilt with the fix; the pages were not
+rebuilt for it tonight.
+
+**The expert pages now.** Of the 22 reviewed, 9 have none of the entries the review flagged (3 before the night, and
+2 of those were empty pages that now explain themselves). Fixed tonight: Diamond-Blackfan anaemia (the chemotherapy
+is in the labelled block and the page leads with deferasirox, romiplostim, luspatercept and voxelotor),
+Charcot-Marie-Tooth (nusinersen gone), psoriasis (certolizumab moved to the approved list), bipolar disorder (its
+antidepressants carry a sourced warning), PMM2-CDG and Wolfram syndrome (they say what is known instead of showing an
+empty table), and rheumatoid arthritis and multiple sclerosis from the evening before.
+
+**Still wrong, with the reason**: thrombolytics on abdominal aortic aneurysm and vigabatrin or lamotrigine on
+myoclonic-atonic epilepsy (no citable source; R14 explains), anti-VEGF on retinitis pigmentosa (R9c would be inert
+there and would harm retinopathy of prematurity), talaporfin on glioblastoma and pulmonary fibrosis and loxapine on
+temporal lobe epilepsy (sources named in the plan), cerliponase alfa on Parkinson disease and pegademase on
+pancreatic ductal adenocarcinoma (R16 cannot see the difference between «associated with» and «caused by», and R17's
+attempt removed real treatments).
 
 ## Next steps
 

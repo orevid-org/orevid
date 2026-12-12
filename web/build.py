@@ -18,15 +18,17 @@ import numpy as np
 import pandas as pd
 from scipy.stats import hypergeom
 
-from graph import (CLINICAL, CONTRA, EFFECT, GENES_ALL, GENES_ANIMAL, GENES_GENETIC, INDICATION, NEGATIVE, OFF_LABEL,
-                   PPI, TARGET)
+from graph import (CLINICAL, CONTRA, DISEASE_GENE, EFFECT, GENES_ALL, GENES_ANIMAL, GENES_GENETIC, INDICATION,
+                   NEGATIVE, OFF_LABEL, PPI, TARGET)
 
 ROOT = Path(__file__).resolve().parent.parent
 DEST = ROOT / "web" / "public" / "data"
 FRAGMENTS = 500  # files d/<id % 500>.json
 # Gene sets of the gene-specific therapy rule (R5, R5c): every associated gene. Genetic evidence alone (R5b) failed:
 # complications and umbrella terms (CF-related diabetes, polyneuropathy) lack the gene as their own genetic evidence.
-GENES_SPECIFIC = GENES_ALL
+# R16 (P111): the specific-therapy rules (R5, R9b, R5d) read human evidence only; a mouse knockout makes any
+# gene a gene of the disease, so with GENES_ALL they never fired on a gene-rich page (cerliponase alfa on Parkinson).
+GENES_SPECIFIC = f"{DISEASE_GENE}|{GENES_GENETIC}"
 # Framing fields released after their checks (docs/F1_FEATURE_FRAMING.md, P94); «features» (F1a) did not pass
 FRAMING_RELEASED = ("genes_by_source", "trial_conditions", "merged", "feature_pages", "trials_registered_here")  # + F2b, P95
 TEST_DISEASES = ["multiple sclerosis", "Alzheimer disease", "Parkinson disease", "cystic fibrosis",
