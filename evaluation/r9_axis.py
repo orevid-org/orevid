@@ -9,6 +9,7 @@ descendants) has genes and none of them is an axis gene of the drug — R5's sha
     py -3 -m evaluation.r9_axis report
 """
 import json
+import re
 import sys
 import time
 from collections import defaultdict
@@ -24,16 +25,16 @@ MOTIVATING = [("rheumatoid arthritis", "Methimazole"), ("rheumatoid arthritis", 
               ("multiple sclerosis", "Insulin glargine")]
 
 
-def axis_table(g):
-    """{drug node: set of axis gene nodes} from resources/axis_specific_drugs.csv (both nodes of a twin drug)."""
-    t = pd.read_csv(ROOT / "resources" / "axis_specific_drugs.csv")
+def axis_table(g, name="axis_specific_drugs.csv"):
+    """{drug node: set of axis gene nodes} from a resources table (both nodes of a twin drug)."""
+    t = pd.read_csv(ROOT / "resources" / name)
     by_name = defaultdict(list)
     for x in np.flatnonzero(g.types == "drug"):
         by_name[g.name(int(x))].append(int(x))
     gene = {g.name(int(x)): int(x) for x in np.flatnonzero(g.types == "gene/protein")}
     out = {}
     for drug, genes in zip(t.drug, t.genes):
-        gs = {gene[n] for n in str(genes).split("|") if n in gene}
+        gs = {gene[n] for n in re.split(r"[|;]", str(genes)) if n in gene}
         for f in by_name.get(drug, ()):
             out[f] = gs
     return out

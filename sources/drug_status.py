@@ -178,8 +178,16 @@ CUE = re.compile(r"\b(indicated|indication|treatment|treat|management|prevention
 QUAL = re.compile(r"\btype\s*(1|2|i|ii)\b", re.I)
 
 
+# A name must not be matched inside a longer hyphenated term: «non-small cell lung carcinoma» is not «small cell
+# lung carcinoma», «non-Hodgkin lymphoma» is not «Hodgkin lymphoma» (bug found on 12-12-2026, R13).
 def _pat(s):
-    return r"(?<![a-z])" + re.escape(s) + r"(?:s|es)?(?![a-z])"
+    return r"(?<![a-z])(?<![a-z]-)" + re.escape(s) + r"(?:s|es)?(?![a-z])"
+
+
+# «indicated for X in adult patients with Y»: Y is the population, not the indication (bug found on 12-12-2026, R13).
+# The «in» is required: «treatment of adult patients with plaque psoriasis» *is* the indication (R13b was too broad).
+POPULATION = re.compile(r"\bin\b[^.;]{0,20}\b(patients?|adults?|children|subjects|individuals|people)\b[^.;]{0,20}"
+                        r"\bwith\b[^.;]{0,30}$", re.I)
 
 
 def _qualifier_ok(sentence, names):
@@ -212,7 +220,7 @@ def find(text, names, broader=False):
             continue
         neg_all = False
         cues = [m.end() for m in CUE.finditer(sent)]
-        close = [s for i, s in spans if any(0 <= i - c <= 120 for c in cues)]
+        close = [s for i, s in spans if any(0 <= i - c <= 120 for c in cues) and not POPULATION.search(sent[:i])]
         if close and _qualifier_ok(sent, close):
             return True, False, sent.strip()[:300]
     if not seen:

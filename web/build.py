@@ -346,7 +346,19 @@ class DiseasePages:
         self.markers = marker_rules(gc, self.children, self.targets_f)
         self.enzyme = enzyme_rules(gc)  # R5: enzyme-specific therapies -> the genes of their enzyme
         self.axis = enzyme_rules(gc, "axis_specific_drugs.csv")  # R9b (P103): organ-axis drugs -> their axis genes
+        self.gene_tx = enzyme_rules(gc, "gene_therapy_drugs.csv")  # R5d (P108): nucleic-acid and gene therapies
+        self.class_warnings = class_warning_rules(gc)  # R14 (P109): sourced class warnings, display only
+        # R13c (P107): pairs a current single-substance US label already indicates; they are approved uses, not
+        # candidates. Website only: the labels know today's answer and never enter the benchmark.
+        f_la = ROOT / "data" / "ext" / "label_approved_pairs.parquet"
+        self.label_approved = defaultdict(set)
+        if f_la.exists():
+            for d_, f_ in zip(*pd.read_parquet(f_la)[["disease", "drug"]].T.values):
+                self.label_approved[int(d_)].add(int(f_))
         self.neoplastic, self.cancer_drugs = cancer_rule_sets(gc)  # R8c (P91)
+        from evaluation.r8_check import neoplastic_and_cancer_drugs
+        neoplastic_and_cancer_drugs(gc, "d")  # R8g (P106): the nodes neoplastic only through the syndrome branch
+        self.only_syndrome = {int(x) for x in __import__("evaluation.r8_check", fromlist=["x"]).R8D_SETS["only through the syndrome branch"]}
         self.neoplastic_names = {gc.name(x) for x in self.neoplastic}
         self.practical, self.trials_pair, self.papers_pair = practical_tables()
         self.label_check, self.status_now = label_tables()  # N4 (P53): current labels and regulatory status
@@ -374,6 +386,8 @@ class DiseasePages:
         ot_conf = {i for i in ind_ot if any((i, m) in self.ot_confirmed for m in dt)}
         # an Open Targets approval our classifier left «unconfirmed» but a current label names (N4, P53)
         label_ok = {i for i in ind_ot - ot_conf if any(self.label_check.get((i, m), ("",))[0] == "confirmed" for m in dt)}
+        label_ind = {f_ for m in dt for f_ in self.label_approved.get(int(m), ())}  # R13c (P107)
+        indicated |= label_ind
         names_ind = {x for i in indicated | offlabel for x in drug_family(g.name(i))}
         drugs, total, _ = self.P.predict(d)
         # The order is only that of the evaluated model (with specificity); failed trials and literature are
@@ -397,6 +411,8 @@ class DiseasePages:
                     "mechanism": self.mechanism(f), "indications": self.indications(f),
                     "lines": sorted(evidence_lines(expl)),
                     "risk": bool(risk_f[j]), "risk_reasons": reasons, "contra": f in contra, "expl": expl,
+                    **({"label_warning": next(({"note": n, "source": src} for fs, ds, n, src in self.class_warnings
+                                               if f in fs and (set(dt) & ds)), None)} or {}),
                     **self.practical_info(f, dt)}
 
         # Subtypes defined by an absent biomarker (resources/biomarker_subtypes.csv, REVIEW_RESPONSE.md T7):
@@ -419,6 +435,13 @@ class DiseasePages:
         # R9b (P103): a drug of one organ axis (antithyroid agents, insulins) on a disease with genes, none of them
         # of that axis: methimazole on rheumatoid arthritis through Graves disease, insulin on multiple sclerosis
         # through type 1 diabetes. Same shape and same gene set as R5.
+        # R5d (P108): an antisense, siRNA or gene therapy outside its own gene (nusinersen on Charcot-Marie-Tooth)
+        gene_tx_block = {}
+        if self.gene_tx:
+            genes_t = genes_d if self.enzyme else {x for m in {d} | self.descendant_set(d) | set(dt)
+                                                   for x in g.neighbors(m, GENES_SPECIFIC)}
+            gene_tx_block = {f: "/".join(sorted(g.name(x) for x in gs)) for f, gs in self.gene_tx.items()
+                             if genes_t and not gs & genes_t}
         axis_block = {}
         if self.axis:
             genes_a = genes_d if self.enzyme else {x for m in {d} | self.descendant_set(d) | set(dt)
@@ -434,11 +457,21 @@ class DiseasePages:
                     or f in contra or bool(fam & names_contra) or status.get(f) == "veterinary only")
 
         def excluded(f):
-            return known_or_unfit(f) or f in marker_block or f in enzyme_block or f in axis_block
+            return (known_or_unfit(f) or f in marker_block or f in enzyme_block or f in axis_block
+                    or f in gene_tx_block)
 
         # R8c (P91): on a non-neoplastic disease, an antineoplastic (L01) or endocrine-therapy (L02) drug whose
         # shared-genes line rests only on neoplasms is hidden (imatinib on pemphigus, doxorubicin on malformations).
         page_neoplastic = bool(set(dt) & self.neoplastic)
+        # R8g (P106): on a cancer-predisposition syndrome R8c does not act, so the cancer drugs that arrive only
+        # through tumours are kept but moved to a block of their own that says what they are for.
+        page_syndrome = bool(set(dt) & self.only_syndrome)
+
+        def tumour_drug(f, expl):
+            if not page_syndrome or f not in self.cancer_drugs or "neighbour" in evidence_lines(expl):
+                return False
+            via = [m[0] for e in expl if e["t"] == "similar" for m in e["m"] if valid_similar(m)]
+            return bool(via) and all(m in self.neoplastic_names for m in via)
 
         def cancer_only(f, expl):
             if page_neoplastic or f not in self.cancer_drugs or "neighbour" in evidence_lines(expl):
@@ -460,6 +493,8 @@ class DiseasePages:
                     removed_enzyme.setdefault(g.name(f), enzyme_block[f])
                 elif f in axis_block and not known_or_unfit(f):
                     removed_axis.setdefault(g.name(f), axis_block[f])
+                elif f in gene_tx_block and not known_or_unfit(f):
+                    removed_axis.setdefault(g.name(f), gene_tx_block[f])
                 continue
             seen += 1
             in_ext = [m for m in g.neighbors(f, INDICATION) if m in extensions]
@@ -474,6 +509,8 @@ class DiseasePages:
                 continue
             c = candidate(j, total[j])
             if has_evidence(c["expl"]) and not cancer_only(f, c["expl"]):
+                if tumour_drug(f, c["expl"]):
+                    c["tumour_drug"] = True
                 cand.append(c)
             else:
                 hidden += 1
@@ -508,6 +545,7 @@ class DiseasePages:
             "approved": sorted({g.name(i) for i in ind_pkg}),
             "approved_ot": sorted({g.name(i) for i in ot_conf | label_ok})[:40],
             "approved_unconfirmed": sorted({g.name(i) for i in ind_ot - ot_conf - label_ok})[:30],
+            "approved_label": sorted({g.name(i) for i in label_ind - ind_pkg - ot_conf - label_ok})[:30],
             "label_check": {g.name(i): v for i in ind_pkg | ot_conf | label_ok if (v := self.pair_label(i, dt))},
             "status_now": {g.name(i): v for i in ind_pkg | ot_conf | label_ok if (v := self.status_now.get(i))},
             "offlabel": sorted({g.name(i) for i in offlabel})[:30],
@@ -655,6 +693,45 @@ def cancer_rule_sets(g):
     extra = {"polycythemia (disease)", "Hodgkin's paragranuloma"}
     neo |= {int(x) for x in np.flatnonzero(g.types == "disease") if g.name(int(x)) in extra}
     return neo, cancer
+
+
+def class_warning_rules(g):
+    """R14 (P109): [(drug nodes, disease nodes with descendants, note, source)] from resources/class_warnings.csv.
+    Each row is a drug class by its DrugBank ATC text and a disease, with the label sentence that supports it."""
+    f = ROOT / "resources" / "class_warnings.csv"
+    if not f.exists():
+        return []
+    from sources.hierarchy import load as load_hierarchy
+    t = pd.read_csv(f)
+    d = g.descriptions
+    cols = [c for c in ("atc_1", "atc_2", "atc_3", "atc_4") if d is not None and c in d.columns]
+    h = load_hierarchy()
+    children = defaultdict(list)
+    for a_, b_ in zip(h.parent.astype(int), h.child.astype(int)):
+        children[int(a_)].append(int(b_))
+    by_dname = defaultdict(list)
+    for x in np.flatnonzero(g.types == "disease"):
+        by_dname[str(g.name(int(x))).lower()].append(int(x))
+    out = []
+    for r in t.itertuples(index=False):
+        drugs = set()
+        for x in np.flatnonzero(g.types == "drug"):
+            i = int(x)
+            try:
+                row = d.loc[i]
+            except KeyError:
+                continue
+            if str(r.atc_text).lower() in " ".join(str(row.get(c) or "").lower() for c in cols):
+                drugs.add(i)
+        seeds = by_dname.get(str(r.disease).lower(), [])
+        dis, stack = set(seeds), list(seeds)
+        while stack:
+            for c in children.get(stack.pop(), []):
+                if c not in dis:
+                    dis.add(c)
+                    stack.append(c)
+        out.append((drugs, dis, r.note, r.source))
+    return out
 
 
 def enzyme_rules(g, name="enzyme_specific_drugs.csv"):

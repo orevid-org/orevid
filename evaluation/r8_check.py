@@ -294,6 +294,396 @@ def main_d():
     print("\n".join(L[:12]))
 
 
+def syndrome_tumours(G):
+    """R8e (P104): {syndrome node: set of graph diseases that are its own tumours}, from the current HPO annotations
+    under HP:0002664 at any frequency, matched to diseases as F1c does (web/framing.py) and widened along the
+    ontology in both directions (descendants and ancestors), which makes the rule hide less."""
+    import collections
+    import pandas as pd
+    from sources.hierarchy import load as load_hierarchy
+    from web.framing import Framing
+    F = Framing(G)
+    neo_ph = hpo_neoplasm_phenotypes()
+    h = load_hierarchy()
+    children, parents = collections.defaultdict(list), collections.defaultdict(list)
+    for a_, b_ in zip(h.parent.astype(int), h.child.astype(int)):
+        children[int(a_)].append(int(b_))
+        parents[int(b_)].append(int(a_))
+
+    def walk(seed, step):
+        seen, stack = set(), list(seed)
+        while stack:
+            x = stack.pop()
+            for y in step.get(x, ()):
+                if y not in seen:
+                    seen.add(y)
+                    stack.append(y)
+        return seen
+    out = {}
+    for d, phs in F._phenotypes.items():
+        hits = {p_ for p_ in phs if p_ in neo_ph}
+        if not hits:
+            continue
+        base = set()
+        for p_ in hits:
+            base |= {int(x) for x in F._diseases_by_hp.get(p_, ())}
+        if base:
+            out[int(d)] = base | walk(base, children) | walk(base, parents)
+    return out
+
+
+def _e_sets(G):
+    """(scope, tumours, neo_c, cancer drugs): the pages R8e may act on and their own tumours."""
+    neo_c, cancer_drugs = neoplastic_and_cancer_drugs(G, "c")
+    neoplastic_and_cancer_drugs(G, "d")  # fills R8D_SETS: the «only through the syndrome branch» nodes
+    only = globals()["R8D_SETS"]["only through the syndrome branch"]
+    tum = syndrome_tumours(G)
+    scope = {int(x) for x in only if tum.get(int(x))}
+    return scope, tum, neo_c, cancer_drugs
+
+
+def _e_rates(t, gn, scope, tum, neo_c, cancer_drugs):
+    g = t["g"]
+    p = gn.pvalues(gn.N)
+    sig = (gn.K >= 3) & (p < 1e-5)
+    T_all = np.asarray(gn.IndM @ sig.T.astype(np.float32)) > 0
+    from evaluation.txgnn import INDICATION
+    I = g.M(INDICATION).tocsr()
+    out = {k: [0, 0] for k in ("hidden", "kept on those pages", "kept because it is the syndrome's own tumour")}
+    for c, d in enumerate(t["D"]):
+        d = int(d)
+        if d not in scope:
+            continue
+        own = tum.get(d, set())
+        for j in t["top"][c]:
+            if t["V"][j, c] or not T_all[j, c] or int(g.drugs[j]) not in cancer_drugs:
+                continue
+            f = int(g.drugs[j])
+            ind = set(int(x) for x in I.indices[I.indptr[f]:I.indptr[f + 1]])
+            via = [int(m) for k_, m in enumerate(gn.M) if sig[c, k_] and int(m) in ind]
+            if not via or not all(int(m) in neo_c for m in via):
+                key = "kept on those pages"
+            elif any(int(m) in own for m in via):
+                key = "kept because it is the syndrome's own tumour"
+            else:
+                key = "hidden"
+            out[key][0] += int(t["hits"][c][j])
+            out[key][1] += 1
+    return out
+
+
+NAMED_E = ("Diamond-Blackfan anemia", "Li-Fraumeni syndrome", "dyskeratosis congenita", "isolated hemihyperplasia",
+           "Hoyeraal-Hreidarsson syndrome", "dysplastic nevus syndrome")
+
+
+QUALIFIERS = ("susceptibility to", "susceptibility", "predisposition to", "predisposition", "classic or attenuated",
+              "familial", "hereditary", "syndrome", "inherited", "type 1", "type 2", "autosomal dominant",
+              "autosomal recessive", "x-linked")
+
+
+def name_tumours(G, nodes, neo_c):
+    """R8f source 3: the tumour written in the page's own name («nasopharyngeal carcinoma, susceptibility to»)."""
+    import re
+    from web.framing import Framing
+    F = Framing(G)
+    by_norm = {}
+    for x in np.flatnonzero(G.types == "disease"):
+        x = int(x)
+        if x not in neo_c:
+            continue
+        by_norm.setdefault(str(G.name(x)).lower().strip(), set()).add(x)
+        for i in F.mondo_ids(x):
+            nm, syn, _ = F._mondo.get(i, ["", [], []])
+            for t_ in [nm, *syn]:
+                if t_:
+                    by_norm.setdefault(str(t_).lower().strip(), set()).add(x)
+    out = {}
+    for d in nodes:
+        n = str(G.name(int(d))).lower()
+        for q in QUALIFIERS:
+            n = n.replace(q, " ")
+        n = re.sub(r"[\s,;:()\-]+", " ", n).strip()
+        hit = by_norm.get(n)
+        if hit:
+            out[int(d)] = set(hit)
+    return out
+
+
+def _f_sets(G):
+    """(scope, tumours, neo_c, cancer drugs, how many each source adds) for R8f."""
+    import collections
+    import pandas as pd
+    from sources.hierarchy import load as load_hierarchy
+    from web.framing import Framing
+    neo_c, cancer_drugs = neoplastic_and_cancer_drugs(G, "c")
+    neoplastic_and_cancer_drugs(G, "d")
+    only = globals()["R8D_SETS"]["only through the syndrome branch"]
+    F = Framing(G)
+    neo_ph = hpo_neoplasm_phenotypes()
+    hp_of = {int(i): f"HP:{int(n):07d}" for i, n, t in zip(G.nodes.node_index, G.nodes.node_id, G.types)
+             if t == "effect/phenotype" and str(n).isdigit()}
+    orph = pd.read_parquet(ROOT / "data" / "ext" / "orphadata_phenotypes.parquet")
+    orph_ph = collections.defaultdict(set)
+    for d, ph in zip(orph.disease.astype(int), orph.phenotype.astype(int)):
+        h = hp_of.get(int(ph))
+        if h in neo_ph:
+            orph_ph[int(d)].add(h)
+    h = load_hierarchy()
+    children, parents = collections.defaultdict(list), collections.defaultdict(list)
+    for a_, b_ in zip(h.parent.astype(int), h.child.astype(int)):
+        children[int(a_)].append(int(b_))
+        parents[int(b_)].append(int(a_))
+
+    def walk(seed, step):
+        seen, stack = set(), list(seed)
+        while stack:
+            x = stack.pop()
+            for y in step.get(x, ()):
+                if y not in seen:
+                    seen.add(y)
+                    stack.append(y)
+        return seen
+    by_name = name_tumours(G, only, neo_c)
+    src = {"HPO": 0, "Orphanet adds": 0, "name adds": 0}
+    tum = {}
+    for d in only:
+        d = int(d)
+        hpo = {p_ for p_ in F._phenotypes.get(d, set()) if p_ in neo_ph}
+        orp = orph_ph.get(d, set())
+        base = set()
+        for p_ in hpo | orp:
+            base |= {int(x) for x in F._diseases_by_hp.get(p_, ())}
+        only_hpo = set()
+        for p_ in hpo:
+            only_hpo |= {int(x) for x in F._diseases_by_hp.get(p_, ())}
+        nm = by_name.get(d, set())
+        full = base | nm
+        if not full:
+            continue
+        src["HPO"] += bool(only_hpo)
+        src["Orphanet adds"] += bool(base - only_hpo)
+        src["name adds"] += bool(nm - base)
+        tum[d] = full | walk(full, children) | walk(full, parents)
+    scope = set(tum)
+    return scope, tum, neo_c, cancer_drugs, src
+
+
+def drug_treats(G):
+    """{drug node: diseases it is indicated for (PrimeKG) or has an Open Targets record at phase 2 or later}."""
+    from graph import CLINICAL, INDICATION
+    I = G.M(f"{INDICATION}|{CLINICAL}:approved|{CLINICAL}:phase 3|{CLINICAL}:phase 2").tocsr()
+    return {int(f): {int(x) for x in I.indices[I.indptr[int(f)]:I.indptr[int(f) + 1]]} for f in G.drugs}
+
+
+def main_f():
+    """R8f (P105): hide a cancer drug on a predisposition syndrome only when the drug treats none of its tumours."""
+    sys.stdout.reconfigure(encoding="utf-8")
+    import json
+    import pandas as pd
+    from graph import Graph
+    from evaluation.evidence_ci import Genes, bench_task, external_task
+    from evaluation.txgnn import AREAS, load_kg, node_types
+    from web.build import DEST, valid_similar
+    G = Graph()
+    scope, tum, neo_c, cancer_drugs, src = _f_sets(G)
+    treats = drug_treats(G)
+    only = globals()["R8D_SETS"]["only through the syndrome branch"]
+    pages = {int(k) for fj in sorted((DEST / "d").glob("*.json")) for k in json.loads(fj.read_text("utf-8"))}
+    print(f"scope {len(scope)} of {len(only)} ({len(scope & pages)} pages); sources {src}", flush=True)
+
+    def rates(t, gn):
+        g = t["g"]
+        p_ = gn.pvalues(gn.N)
+        sig = (gn.K >= 3) & (p_ < 1e-5)
+        T_all = np.asarray(gn.IndM @ sig.T.astype(np.float32)) > 0
+        from evaluation.txgnn import INDICATION
+        I = g.M(INDICATION).tocsr()
+        out = {k: [0, 0] for k in ("hidden", "kept: the drug treats one of its tumours", "other cancer candidates")}
+        for c, d in enumerate(t["D"]):
+            d = int(d)
+            if d not in scope:
+                continue
+            own = tum[d]
+            for j in t["top"][c]:
+                if t["V"][j, c] or not T_all[j, c] or int(g.drugs[j]) not in cancer_drugs:
+                    continue
+                f = int(g.drugs[j])
+                ind = set(int(x) for x in I.indices[I.indptr[f]:I.indptr[f + 1]])
+                via = [int(m) for k_, m in enumerate(gn.M) if sig[c, k_] and int(m) in ind]
+                if not via or not all(int(m) in neo_c for m in via):
+                    key = "other cancer candidates"
+                elif treats.get(f, set()) & own:
+                    key = "kept: the drug treats one of its tumours"
+                else:
+                    key = "hidden"
+                out[key][0] += int(t["hits"][c][j])
+                out[key][1] += 1
+        return out
+    kg = load_kg()
+    types = node_types(kg)
+    res = {}
+    for name, tasks in {"benchmark": [("complex_disease", s_) for s_ in (1, 2, 3, 4, 5)], "areas": [(a, 1) for a in AREAS]}.items():
+        tot = None
+        for split, seed in tasks:
+            t = bench_task(kg, types, split, seed)
+            r = rates(t, Genes(t["g"], t["D"]))
+            tot = tot or {k: [0, 0] for k in r}
+            for k in tot:
+                tot[k] = [tot[k][0] + r[k][0], tot[k][1] + r[k][1]]
+            print(f"  {name} {split} {seed}: {r}", flush=True)
+        res[name] = tot
+    t = external_task(kg, types)
+    res["external"] = rates(t, Genes(t["g"], t["D"]))
+    names_neo = {G.name(int(x)) for x in neo_c}
+    cancer_names = {G.name(f) for f in cancer_drugs}
+    by_dname = {}
+    for x in np.flatnonzero(G.types == "disease"):
+        by_dname.setdefault(G.name(int(x)), []).append(int(x))
+    hidden, kept = [], []
+    for fj in sorted((DEST / "d").glob("*.json")):
+        for k, v in json.loads(fj.read_text("utf-8")).items():
+            d = int(k)
+            if d not in scope:
+                continue
+            own = tum[d]
+            for c in v.get("candidates") or []:
+                if c["name"] not in cancer_names or "neighbour" in (c.get("lines") or []):
+                    continue
+                via = [m[0] for e in c.get("expl", []) if e.get("t") == "similar" for m in e.get("m", []) if valid_similar(m)]
+                if not via or not all(m in names_neo for m in via):
+                    continue
+                fs = [f for f in by_dname.get(c["name"], [])] or []
+                fs = [int(x) for x in np.flatnonzero(G.types == "drug") if G.name(int(x)) == c["name"]]
+                ok = any(treats.get(f, set()) & own for f in fs)
+                (kept if ok else hidden).append((v["name"], c["name"], ", ".join(via[:3])))
+    rng = np.random.default_rng(6)
+    sample = [hidden[i] for i in rng.choice(len(hidden), min(20, len(hidden)), replace=False)] if hidden else []
+    rate = lambda x: f"{100 * x[0] / x[1]:.1f} % ({x[0]} of {x[1]})" if x[1] else "– (0)"
+    ok_hit = all(res[n]["hidden"][1] == 0 or res[n]["hidden"][0] / res[n]["hidden"][1] < 0.05 for n in ("benchmark", "areas"))
+    L = ["# R8f. Cancer drugs that treat none of the syndrome's tumours\n",
+         "Generated by `py -3 -m evaluation.r8_check f`. Protocol and criteria fixed before running: "
+         "`docs/IMPROVEMENT_PLAN.md`, «Registered 12-12-2026 (home PC, night), before any run: R8f».\n",
+         "## Report (fixed before any result, not deciding)\n",
+         f"- In scope: {len(scope):,} of the {len(only):,} only-syndrome nodes ({len(scope & pages):,} with a page); "
+         f"syndromes gaining a tumour from each source: {src}.",
+         f"- Website: {len(hidden):,} candidates hidden on {len({h[0] for h in hidden}):,} pages; "
+         f"{len(kept):,} kept because the drug treats one of the syndrome's tumours.\n",
+         "| Syndrome | Hidden | Kept (the drug treats one of its tumours) |", "|---|---|---|"]
+    for nm in ("Diamond-Blackfan anemia", "Li-Fraumeni syndrome", "dyskeratosis congenita", "Peutz-Jeghers syndrome",
+               "neuroblastoma, susceptibility", "pancreatic cancer, susceptibility to", "isolated hemihyperplasia"):
+        hid = sorted({h[1] for h in hidden if h[0] == nm})
+        kep = sorted({h[1] for h in kept if h[0] == nm})
+        L.append(f"| {nm} | {', '.join(hid)[:80] or '–'} | {', '.join(kep)[:80] or '–'} |")
+    L += ["", "## Criterion: the hidden candidates must hit below 5 % (benchmark and areas)\n",
+          "| Test | Hidden | Kept: the drug treats one of its tumours | Other cancer candidates |", "|---|---|---|---|"]
+    L += [f"| {n} | {rate(res[n]['hidden'])} | {rate(res[n]['kept: the drug treats one of its tumours'])} | "
+          f"{rate(res[n]['other cancer candidates'])} |" for n in ("benchmark", "areas", "external")]
+    L += ["", f"**Hit-rate criterion: {'met' if ok_hit else 'NOT met'}** (the decision rests on the manual check when "
+          "fewer than 20 hidden candidates fall in a test set).\n",
+          "## Manual check: 20 random hidden entries (seed 6, at most 2 wrong)\n",
+          "| Disease | Drug | Through | Right? |", "|---|---|---|---|"]
+    L += [f"| {a} | {b} | {c} | (to fill) |" for a, b, c in sample]
+    (ROOT / "docs" / "R8F_SYNDROME_TUMOURS.md").write_text("\n".join(L) + "\n", "utf-8")
+    pd.DataFrame(hidden, columns=["disease", "drug", "via"]).to_parquet(ROOT / "data" / "eval" / "r8f_hidden.parquet", index=False)
+    print("\n".join(L[:10]))
+
+
+def main_e():
+    """R8e (P104): on a cancer-predisposition syndrome, hide a cancer drug only when none of the tumours that bring
+    it is a tumour of that syndrome. A syndrome with no HPO neoplasm annotation is left alone."""
+    sys.stdout.reconfigure(encoding="utf-8")
+    import json
+    from graph import Graph
+    from evaluation.evidence_ci import Genes, bench_task, external_task
+    from evaluation.txgnn import AREAS, load_kg, node_types
+    from web.build import DEST, valid_similar
+    G = Graph()
+    scope, tum, neo_c, cancer_drugs = _e_sets(G)
+    only = globals()["R8D_SETS"]["only through the syndrome branch"]
+    pages = {int(k) for fj in sorted((DEST / "d").glob("*.json")) for k in json.loads(fj.read_text("utf-8"))}
+    print(f"only-syndrome {len(only)} ({len(only & pages)} pages); in scope {len(scope)} ({len(scope & pages)} pages); "
+          f"left alone for want of an HPO neoplasm {len(only - scope)}", flush=True)
+    kg = load_kg()
+    types = node_types(kg)
+    res = {}
+    for name, tasks in {"benchmark": [("complex_disease", s) for s in (1, 2, 3, 4, 5)], "areas": [(a, 1) for a in AREAS]}.items():
+        tot = None
+        for split, seed in tasks:
+            t = bench_task(kg, types, split, seed)
+            r = _e_rates(t, Genes(t["g"], t["D"]), scope, tum, neo_c, cancer_drugs)
+            tot = tot or {k: [0, 0] for k in r}
+            for k in tot:
+                tot[k] = [tot[k][0] + r[k][0], tot[k][1] + r[k][1]]
+            print(f"  {name} {split} {seed}: {r}", flush=True)
+        res[name] = tot
+    t = external_task(kg, types)
+    res["external"] = _e_rates(t, Genes(t["g"], t["D"]), scope, tum, neo_c, cancer_drugs)
+    # website
+    names_neo = {G.name(int(x)) for x in neo_c}
+    cancer_names = {G.name(f) for f in cancer_drugs}
+    dis_by_name = {}
+    for x in np.flatnonzero(G.types == "disease"):
+        dis_by_name.setdefault(G.name(int(x)), []).append(int(x))
+    hidden, kept_own = [], []
+    for fj in sorted((DEST / "d").glob("*.json")):
+        for k, v in json.loads(fj.read_text("utf-8")).items():
+            d = int(k)
+            if d not in scope:
+                continue
+            own = tum.get(d, set())
+            for c in v.get("candidates") or []:
+                if c["name"] not in cancer_names or "neighbour" in (c.get("lines") or []):
+                    continue
+                via = [m[0] for e in c.get("expl", []) if e.get("t") == "similar" for m in e.get("m", []) if valid_similar(m)]
+                if not via or not all(m in names_neo for m in via):
+                    continue
+                own_hit = [n for n in via if any(x in own for x in dis_by_name.get(n, []))]
+                (kept_own if own_hit else hidden).append((v["name"], c["name"], ", ".join(via[:3]), ", ".join(own_hit[:2])))
+    rng = np.random.default_rng(5)
+    sample = [hidden[i] for i in rng.choice(len(hidden), min(20, len(hidden)), replace=False)] if hidden else []
+    rate = lambda x: f"{100 * x[0] / x[1]:.1f} % ({x[0]} of {x[1]})" if x[1] else "– (0)"
+    ok = all(res[n]["hidden"][1] == 0 or res[n]["hidden"][0] / res[n]["hidden"][1] < 0.05 for n in ("benchmark", "areas"))
+    enough = all(res[n]["hidden"][1] >= 20 for n in ("benchmark", "areas"))
+    L = ["# R8e. Cancer drugs that do not match the syndrome's own tumours\n",
+         "Generated by `py -3 -m evaluation.r8_check e`. Protocol and criteria fixed before running: "
+         "`docs/IMPROVEMENT_PLAN.md`, «Registered 12-12-2026 (home PC, night), before any run: R8e».\n",
+         "## Report (fixed before any result, not deciding)\n",
+         f"- Neoplastic only through the syndrome branch: {len(only):,} nodes ({len(only & pages):,} with a page).",
+         f"- In scope (at least one HPO neoplasm phenotype): {len(scope):,} ({len(scope & pages):,} with a page); "
+         f"left alone for want of one: {len(only - scope):,}.",
+         f"- Website: {len(hidden):,} candidates hidden on {len({h[0] for h in hidden}):,} pages; "
+         f"{len(kept_own):,} kept because the tumour that brings them is the syndrome's own.\n",
+         "| Syndrome | Its tumours (HPO) | Hidden | Kept as its own tumour |", "|---|---|---|---|"]
+    for nm in NAMED_E:
+        xs = [x for x in dis_by_name.get(nm, []) if int(x) in only]
+        if not xs:
+            xs = [int(x) for x in np.flatnonzero(G.types == "disease") if G.name(int(x)).lower() == nm.lower()]
+        x = xs[0] if xs else None
+        if x is None:
+            L.append(f"| {nm} | – | – | – |")
+            continue
+        from web.framing import Framing
+        hid = [h for h in hidden if h[0] == G.name(x)]
+        kep = [h for h in kept_own if h[0] == G.name(x)]
+        in_scope = int(x) in scope
+        L.append(f"| {G.name(x)} | {'yes' if in_scope else '**none: left alone**'} | "
+                 f"{', '.join(sorted({h[1] for h in hid}))[:90] or '–'} | {', '.join(sorted({h[1] for h in kep}))[:90] or '–'} |")
+    L += ["", "## Criterion: the hidden candidates must hit below 5 % (benchmark and areas)\n",
+          "| Test | Hidden | Other cancer-drug candidates on those pages | Kept as the syndrome's own tumour |", "|---|---|---|---|"]
+    L += [f"| {n} | {rate(res[n]['hidden'])} | {rate(res[n]['kept on those pages'])} | "
+          f"{rate(res[n]['kept because it is the syndrome\'s own tumour'])} |" for n in ("benchmark", "areas", "external")]
+    L += ["", f"**Hit-rate criterion: {'met' if ok else 'NOT met'}**"
+          + ("" if enough else " (fewer than 20 hidden candidates in a test set: as registered, the decision rests on "
+             "the manual check).") + "\n",
+          "## Manual check: 20 random hidden entries (seed 5, at most 2 wrong)\n",
+          "| Disease | Drug | Through | Right? |", "|---|---|---|---|"]
+    L += [f"| {a} | {b} | {c} | (to fill) |" for a, b, c, _ in sample]
+    (ROOT / "docs" / "R8E_SYNDROME_TUMOURS.md").write_text("\n".join(L) + "\n", "utf-8")
+    import pandas as pd
+    pd.DataFrame(hidden, columns=["disease", "drug", "via", "own"]).to_parquet(ROOT / "data" / "eval" / "r8e_hidden.parquet", index=False)
+    print("\n".join(L[:12]))
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     from graph import Graph
@@ -362,4 +752,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main_d() if "d" in sys.argv[1:] else main()
+    main_f() if "f" in sys.argv[1:] else (main_e() if "e" in sys.argv[1:] else (main_d() if "d" in sys.argv[1:] else main()))

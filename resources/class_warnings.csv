@@ -1,0 +1,5 @@
+atc_text,disease,note,source
+antidepress,bipolar disorder,an antidepressant can trigger mania; the label says to screen for bipolar disorder before use,"FDA label (sertraline): «Activation of Mania/Hypomania: Screen patients for bipolar disorder.»"
+"beta blocking agents, non-selective",asthma,a non-selective beta blocker can cause bronchospasm,"FDA label (propranolol): bronchial asthma among the contraindications"
+antipsychotic,dementia,"antipsychotics raise mortality in elderly patients with dementia-related psychosis","FDA boxed warning (fluphenazine): «Increased Mortality in Elderly Patients with Dementia-Related Psychosis»"
+thiazolidinedione,heart failure,a thiazolidinedione causes fluid retention and can worsen heart failure,"FDA label (pioglitazone): «Initiation in patients with established NYHA Class III or IV heart failure» among the contraindications"

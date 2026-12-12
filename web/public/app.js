@@ -183,6 +183,8 @@ function evidenceChips(c) {
 function safetyChips(c) {
   const xs = [], r = c.risk_reasons || {};
   if (c.contra) xs.push(`<span class="chip contra">${t("contraindicated")}</span>`);
+  // R14 (P109): a warning from the curated class table, with its source
+  if (c.label_warning) xs.push(`<span class="chip risk" title="${esc(c.label_warning.note + " — " + c.label_warning.source)}">⚠ ${esc(c.label_warning.note)}</span>`);
   if (c.risk) {
     const reasons = [];
     if (r.contraindicated) reasons.push(t("r_contra").replace("{c}", r.contraindicated).replace("{i}", r.indicated || 0));
@@ -464,6 +466,7 @@ async function showDisease(id) {
     <div class="card known"><h3>${t("known")}</h3><dl>
       <dt>${t("approved")}</dt><dd>${checkedList(d.approved, d)}</dd>
       ${d.approved_ot && d.approved_ot.length ? `<dt>${t("approved_ot")}</dt><dd>${checkedList(d.approved_ot, d)}</dd>` : ""}
+      ${d.approved_label && d.approved_label.length ? `<dt>${t("approved_label")}</dt><dd>${checkedList(d.approved_label, d)}</dd>` : ""}
       ${d.approved_unconfirmed && d.approved_unconfirmed.length ? `<dt>${t("approved_unconfirmed")}</dt><dd class="muted">${list(d.approved_unconfirmed)} <div class="small">${t("approved_unconfirmed_help")}</div></dd>` : ""}
       ${d.offlabel.length ? `<dt>${t("offlabel")}</dt><dd>${list(d.offlabel)}</dd>` : ""}
       ${trials || Object.keys(d.trials_registered_here || {}).length ? `<dt>${t("trials")}</dt><dd>${trials}${trialConditions(d.trial_conditions)}${registeredHere(d.trials_registered_here)}</dd>` : ""}
@@ -473,8 +476,10 @@ async function showDisease(id) {
     ${d.extensions.length ? `<div class="card"><h3>${t("extensions_title")}</h3><p class="help">${t("extensions_help")}</p>
       ${candidateTable("extensions", d.extensions.map((c) => (typeof c === "object" && !Array.isArray(c) ? c : null)).filter(Boolean), d.name, {extensions: true})}</div>` : ""}
     <div class="card"><h3>${t("candidates")}</h3><p class="help">${t("candidates_help")}</p>
-      ${d.little_info ? `<p class="warning">${t("little_info")}</p>` : ""}
-      ${candidateTable("candidates", d.candidates, d.name)}
+      ${noCandidates(d) ? emptyBlock(d) : (d.little_info ? `<p class="warning">${t("little_info")}</p>` : "")}
+      ${candidateTable("candidates", (d.candidates || []).filter((c) => !c.tumour_drug), d.name)}
+      ${(d.candidates || []).some((c) => c.tumour_drug) ? `<div class="tumour-block"><h4>${t("tumour_drugs")}</h4><p class="help">${t("tumour_drugs_help").replace("{d}", esc(d.name))}</p>
+        ${candidateTable("tumour", (d.candidates || []).filter((c) => c.tumour_drug), d.name)}</div>` : ""}
       ${d.hidden ? `<p class="muted">${t("hidden").replace("{n}", d.hidden)}</p>` : ""}
       ${(d.excluded_marker || []).length ? `<p class="muted">${t("excluded_marker")} ${d.excluded_marker.map(([n, m]) => `${esc(n)} (${esc(m)})`).join(", ")}</p>` : ""}
       ${(d.excluded_enzyme || []).length ? `<p class="muted">${t("excluded_enzyme")} ${d.excluded_enzyme.map(([n, m]) => `${esc(n)} (${esc(m)})`).join(", ")}</p>` : ""}
@@ -516,6 +521,21 @@ function registeredHere(rh) {
   return `<details class="more trials-reg"><summary>${t("trials_here").replace("{n}", xs.length)}</summary><p class="help small">${t("trials_here_help")}</p>
     <ul class="small">${xs.map(([drug, rs]) => `<li><b>${esc(drug)}</b>: ${rs.map((r) => r[0] === "+" ? `<span class="muted">+${r[1]}</span>` :
       `${ext(`https://clinicaltrials.gov/study/${esc(r[0])}`, esc(r[0]))}${phaseLabel(r[1]) ? ` (${esc(tr(phaseLabel(r[1])))})` : ""}${r[2] ? ` — ${esc(r[2])}` : ""}`).join("; ")}</li>`).join("")}</ul></details>`;
+}
+
+// R15 (P110): a page with no candidate and no direct extension says what is known instead of showing an empty table
+const noCandidates = (d) => !(d.candidates || []).length && !(d.extensions || []).length;
+function emptyBlock(d) {
+  const rows = Object.entries(d.trials || {}).map(([phase, a]) => {
+    const xs = Array.isArray(a) ? a : a.drugs, n = Array.isArray(a) ? a.length : a.n;
+    return `<b>${esc(tr(phase))}</b>: ${xs.slice(0, 12).map(esc).join(", ")}${n > 12 ? ` <span class="muted">+${n - 12}</span>` : ""}`;
+  });
+  const nt = ((d.targets || {}).new || []).length;
+  const xs = [`<li>${t("empty_why").replace("{n}", d.hidden || 0)}</li>`,
+              `<li>${t("empty_genes").replace("{g}", d.n_genes || 0)}</li>`];
+  if (rows.length) xs.push(`<li>${t("empty_trials")}<br>${rows.join("<br>")}</li>`);
+  if (nt) xs.push(`<li>${t("empty_targets").replace("{n}", nt)}</li>`);
+  return `<div class="empty-block"><p class="warning">${t("empty_none")}</p><ul class="small">${xs.join("")}</ul></div>`;
 }
 
 // --- method and legal notice --------------------------------------------------------------

@@ -1632,6 +1632,312 @@ Implementation: `resources/axis_specific_drugs.csv`, `evaluation/r9_axis.py` →
 
 **Result (12-12-2026):** R9b passes both criteria (20/20 manual, removed subset 0 % where measurable, all five motivating pairs removed) and is **adopted by the author's decision**: 95 entries off 40 pages, deployed with a note on each page saying why (`app.js?v=44`). R9a confirms P29 (removed candidates hit 22.7 % against 28.5 % kept) and is not adopted; the mechanistic-coherence family is closed. `docs/R9_AXIS.md`, `docs/R9_APPLIED.md`, DECISIONS P103.
 
+---
+
+## Registered 12-12-2026 (home PC, night), before any run: R8e (cancer drugs that do not match the syndrome's own tumours)
+
+**Origin.** R8d failed its manual check (P101, 13 of 20 wrong) and the failure showed where the line actually is. On
+Li-Fraumeni syndrome doxorubicin arrives through breast carcinoma, which **is** one of its tumours, so hiding it was
+wrong. On Diamond-Blackfan anaemia the chemotherapy arrives through gastric, prostate and breast carcinoma, and none
+of those is a tumour of that syndrome (its HPO annotations are acute myeloid leukaemia, colon adenocarcinoma, colon
+cancer, malignant genitourinary tract tumour and myelodysplasia). R8e hides a cancer drug only when the tumours that
+bring it are not the syndrome's own.
+
+**Scope, fixed now.** Only pages whose disease is neoplastic for R8c **only** through «hereditary neoplastic
+syndrome» or MONDO:0023370 (the 183 nodes of R8d, 105 with a page) **and** has at least one HPO neoplasm phenotype.
+A syndrome with no neoplasm annotation is left alone: that is the R8d lesson, since Hoyeraal-Hreidarsson syndrome,
+dysplastic nevus syndrome and Richter syndrome have none and are exactly where R8d hid the treatments of their own
+tumours. Every other page keeps R8c unchanged.
+
+**The syndrome's own tumours, fixed now.** The current HPO annotations of the page's disease (and its twins) under
+HP:0002664 «Neoplasm», **at any frequency** (R8d showed a frequency threshold misleads). Each phenotype is turned
+into graph diseases with the matching already released for F1c (`web/framing.py`: a disease stands for an HP term
+through its MONDO `xref: HP:` or through an exact name or MONDO exact-synonym match), and the set is widened in both
+directions along the ontology (`sources/hierarchy.py`): descendants, so «colon cancer» covers colon adenocarcinoma,
+and ancestors, so a broad annotation such as «sarcoma» still protects osteosarcoma. Widening in both directions makes
+the rule hide less, which is the safe side.
+
+**Rule, fixed now.** On a page in scope, a shared-genes candidate is hidden when R8c's conditions hold (the drug is
+ATC L01 or L02, it is not a direct extension, and every disease through which it passes the shared-genes test
+(`valid_similar`) is neoplastic under R8c) **and** none of those diseases is a tumour of the syndrome as defined
+above. A hidden candidate leaves the list and no other drug takes its place, as in R8c.
+
+**Report first (not deciding):** how many of the 105 pages are in scope and how many are left alone for want of an
+HPO neoplasm annotation; the tumours and the hidden candidates of Diamond-Blackfan anaemia, Li-Fraumeni syndrome,
+dyskeratosis congenita, isolated hemihyperplasia, Hoyeraal-Hreidarsson syndrome and dysplastic nevus syndrome; and
+the candidates R8d would have hidden that R8e keeps.
+
+**Criteria (R8c's, as R8d).** (a) Hidden candidates must hit below 5 % on the benchmark (zero-shot 1–5) and on the
+nine areas, external reported; if fewer than 20 hidden candidates fall in a test set, the rates are reported and the
+decision rests on the manual check. (b) Manual check: 20 random newly hidden website entries (seed 5); wrong = the
+drug is approved, a guideline treatment or in a phase 2–3 trial for a tumour or other manifestation of that syndrome,
+checked on ClinicalTrials.gov, the label or a guideline, and cross-checked against the syndrome's HPO neoplasm
+phenotypes and the drug's approvals as in P101. At most 2 of 20 wrong. Released only if both pass; the author decides.
+
+Implementation: `evaluation/r8_check.py e` → `docs/R8E_SYNDROME_TUMOURS.md`; `web/build.py` (`cancer_rule_sets`,
+`cancer_only`) if adopted; DECISIONS P104.
+
+---
+
+## Registered 12-12-2026 (home PC, night), before any run: R8f (ask about the drug, and read the whole tumour list)
+
+**Origin.** R8e failed its manual check 7 of 20 (P104) for two reasons it also made visible. R8f keeps R8e's scope
+rule — only the 183 nodes neoplastic through the syndrome branch, and only those with at least one tumour, so a
+syndrome with no annotation is left alone — and changes the two broken parts.
+
+**1. The question is about the drug, not about the disease that brings it.** On a page in scope, an L01/L02
+candidate is hidden when every disease through which it passes the shared-genes test is neoplastic under R8c **and
+the drug itself treats none of the syndrome's tumours**: no PrimeKG indication and no Open Targets clinical record at
+phase 2 or later (phase 2, phase 3 or approved) for any disease in the syndrome's tumour set. This is what saves
+melphalan on «neuroblastoma, susceptibility» and olaparib on «pancreatic cancer, susceptibility to», which R8e hid
+because they arrived through another tumour.
+
+**2. The tumour set is the union of three sources, fixed now:**
+- the current HPO annotations under HP:0002664 «Neoplasm» at any frequency (R8e's source);
+- the Orphanet phenotypes of the same disease (`data/ext/orphadata_phenotypes.parquet`) under the same HPO branch and
+  at any frequency, which is what returns colorectal cancer to Peutz-Jeghers syndrome;
+- **the tumour written in the page's own name**: the disease name with the qualifiers «susceptibility to»,
+  «susceptibility», «predisposition to», «familial», «hereditary», «syndrome», «classic or attenuated» and leading or
+  trailing punctuation removed; if what is left is the name or an exact MONDO synonym of a graph disease that is
+  neoplastic under R8c, that disease is a tumour of the syndrome. This reads «nasopharyngeal carcinoma, susceptibility
+  to» as nasopharyngeal carcinoma.
+All three are matched to graph diseases as F1c does and widened along the ontology in both directions, as in R8e.
+
+**Criteria (R8c's, unchanged).** (a) Hidden candidates hit below 5 % on the benchmark and on the areas, external
+reported; with fewer than 20 hidden candidates in a test set the decision rests on the manual check. (b) 20 random
+newly hidden website entries (seed 6), at most 2 wrong, where wrong = the drug is approved, a guideline treatment or
+in a phase 2–3 trial for a tumour or other manifestation of that syndrome, cross-checked against the syndrome's
+annotations and the drug's approvals as in P101 and P104. Released only if both pass.
+
+**Reported, not deciding:** what each of the three sources adds; the six named syndromes of R8e plus Peutz-Jeghers
+syndrome, familial adenomatous polyposis, dyskeratosis congenita, «neuroblastoma, susceptibility» and «pancreatic
+cancer, susceptibility to»; and the entries R8e hid that R8f keeps.
+
+**Known limit, stated now:** where all three sources are silent the rule still hides. Dyskeratosis congenita is the
+clearest case — neither HPO nor Orphanet gives it the myelodysplasia and acute myeloid leukaemia it is known for, and
+its name carries no tumour — so AML drugs will be hidden there and that will count as wrong in the check. If R8f
+fails on cases of that kind only, the next step is not a fourth source but a display rule (R8g) that groups these
+candidates instead of hiding them.
+
+Implementation: `evaluation/r8_check.py f` → `docs/R8F_SYNDROME_TUMOURS.md`; `web/build.py` if adopted; DECISIONS P105.
+
+---
+
+## Registered 12-12-2026 (home PC, night), before any run: R8g (say what the cancer drugs on a predisposition syndrome are for)
+
+**Origin.** R8d, R8e and R8f all failed, and together they say why: on a cancer-predisposition syndrome almost every
+cancer drug can be defended as a treatment of one of the tumours the syndrome causes, so no filter is honest. What is
+wrong is the page, which offers them as if they treated the syndrome itself. R8g changes what the page says and
+removes nothing.
+
+**Scope, fixed now.** Pages whose disease is neoplastic for R8c only through «hereditary neoplastic syndrome» or
+MONDO:0023370 — the 183 nodes of R8d, 105 with a page. These are exactly the pages where R8c does not act, which is
+why the chemotherapy on Diamond-Blackfan anaemia is there at all. No other page changes.
+
+**Rule, fixed now (display only).** On such a page, a shown candidate that is an ATC L01 or L02 drug, is not a direct
+extension, and passes the shared-genes test only through diseases that are neoplastic under R8c, is listed in a block
+of its own under the candidate table, headed «cancer drugs, proposed through tumours that share genes with this
+disease», with one sentence saying that they are treatments of those tumours and not of the disease of the page, and
+that on a syndrome that predisposes to cancer they are relevant only if that tumour appears. Nothing is removed, the
+order does not change, and the hit rates are untouched, so no hit-rate criterion applies.
+
+**Check, fixed now.** 20 random entries of the new block (seed 7): right = the drug is an L01/L02 antineoplastic or
+endocrine-therapy agent and every disease that brings it to the page is a neoplasm, so the sentence is true of it;
+wrong = either is false. At most 2 of 20 wrong. **Reported:** pages and entries moved, the block of Diamond-Blackfan
+anaemia, Li-Fraumeni syndrome and dyskeratosis congenita, and the pages in scope that gain no block.
+
+Implementation: `web/build.py` (a `tumour_drug` flag on the candidate), `web/public/app.js`, i18n in three languages,
+`evaluation/r8g_check.py` → `docs/R8G_TUMOUR_BLOCK.md`; DECISIONS P106.
+
+**Result (12-12-2026):** adopted and deployed (P106). 398 entries on 43 pages; all 398 verified against the sentence, 0 wrong. `docs/R8G_TUMOUR_BLOCK.md`.
+
+---
+
+## Registered 12-12-2026 (home PC, night), before any run: R13 (a candidate the drug's own label already indicates)
+
+**Origin.** Error 4 of the page review: certolizumab pegol is offered as a *candidate* for psoriasis although the FDA
+approved it for plaque psoriasis in 2018 and its label says so; the same shape of error was noted for 5-fluorouracil
+and irinotecan on pancreatic ductal adenocarcinoma. Nothing damages a specialist's trust faster than being offered a
+drug they already prescribe. PrimeKG's indications are from 2023 DrugBank and Open Targets' approvals are incomplete,
+but the current US labels are in the repository already (openFDA, October 2026) and N4 (P53) validated how to read
+them.
+
+**Rule, fixed now (display and data, no model change).** For every drug shown as a **candidate** on a page, the pair
+is read with N4's reader (`sources/drug_status.find`): a current, single-substance US label of that drug whose
+«indications and usage» names the page's disease — graph name, twin names or Open Targets exact synonyms, whole word,
+the name within 120 characters after an indication cue («indicated for», «treatment of», …), the sentence not negated,
+and N4's type-1 / type-2 qualifier check. When it does, the drug stops being a candidate on that page and is listed
+among the page's approved uses as «approved according to the current US label», with the sentence and the DailyMed
+link. Direct extensions and the exploratory list are not touched, and **the rule is applied on the website only**: it
+reads a source that knows today's answer, so it must never enter the benchmark, the areas or the external exam, where
+hidden indications are the positives. For that reason no hit-rate criterion applies, as for S1b (P92), F2b (P95) and
+R8g (P106).
+
+**Check, fixed now.** 20 random moved pairs (seed 8), each read on its DailyMed page: right = that label indicates
+the drug for the page's disease or for a more specific form of it; wrong = the match is incidental, is about another
+product, or the disease named is a different one. **At most 1 of 20 wrong**, a stricter bar than the usual 2 because
+the rule asserts an approval and removes a candidate. Released only if it passes.
+
+**Reported, not deciding:** pairs moved, pages affected, and whether certolizumab pegol on psoriasis, 5-fluorouracil
+and irinotecan on pancreatic ductal adenocarcinoma are among them.
+
+Implementation: `evaluation/r13_label_approvals.py` → `data/ext/label_approved_pairs.parquet`,
+`docs/R13_LABEL_APPROVALS.md`; `web/build.py` if released; DECISIONS P107.
+
+---
+
+## Registered 12-12-2026 (home PC, night), before any run: R5d (nucleic-acid and gene therapies, the narrow part of R5b)
+
+**Origin.** The Charcot-Marie-Tooth page offers nusinersen, an antisense oligonucleotide that raises SMN2 protein in
+spinal muscular atrophy. It cannot do anything in a disease that is not caused by SMN1/SMN2. R5 (P89) would remove it,
+but R5's table holds only enzyme replacement therapies and chaperones; the 68 therapies of R5b sit unused in
+`resources/gene_specific_drugs_not_adopted.csv` because R5b and R5c blocked approved uses on complications and
+umbrella terms — **tafamidis on «polyneuropathy», burosumab on «osteomalacia», CFTR modulators on CF-related
+diabetes** (P86). Those three are a stabiliser, an antibody and small-molecule modulators: drugs whose effect reaches
+beyond the gene. R5d keeps only the rows whose mechanism is the gene itself.
+
+**Table, fixed now.** The rows of `resources/gene_specific_drugs_not_adopted.csv` whose `kind` is `antisense
+oligonucleotide`, `siRNA`, `gene therapy` or `splicing modifier` — 28 drugs — copied unchanged into
+`resources/gene_therapy_drugs.csv` with their genes. The rows whose kind is `protein replacement`, `CFTR modulator`,
+`stabiliser`, `antibody` or `read-through agent` stay out, and so do the three drugs that failed in P86.
+
+**Rule, fixed now.** R5's, unchanged: the drug is removed from a page when the disease, its twins and its descendants
+have at least one associated gene (`GENES_ALL`) and none of them is a gene of that therapy; pages with no gene are
+untouched; a drug already indicated, off-label or contraindicated there is not a candidate anyway. Removed drugs are
+listed under the page's note, as R5's and R9b's are.
+
+**Criteria, fixed now (R5's and R9b's).** (a) The removed subset must hit below 5 % on the benchmark (zero-shot 1–5)
+and on the nine areas, external reported; with fewer than 20 removed candidates in a test set the decision rests on
+the manual check. (b) 20 random removed website entries (seed 11), at most 2 wrong, where wrong = the drug is
+approved, a guideline treatment or in a phase 2–3 trial for that disease or a more specific form of it. **Reported:**
+nusinersen on Charcot-Marie-Tooth, and every removed pair whose disease is a complication or an umbrella term of the
+disease the therapy is approved for, which is what sank R5b.
+
+Implementation: `resources/gene_therapy_drugs.csv`, `evaluation/r5d_check.py` → `docs/R5D_GENE_THERAPIES.md`;
+`web/build.py` (a third table for `enzyme_rules`) if adopted; DECISIONS P108.
+
+**Result (12-12-2026):** adopted and deployed (P108). 327 entries on 311 pages; removed subset 0 % where measurable, manual check 0 of 20 wrong.
+
+---
+
+## Considered and **not** registered, 12-12-2026 (home PC, night): R9c (anti-VEGF agents as an axis)
+
+The retinitis pigmentosa page offers pegaptanib, ranibizumab, aflibercept, verteporfin and brolucizumab through
+macular degeneration, which the review called one of its worst entries. The obvious move was a third row in R9b's
+axis table — ATC «antineovascularisation agents» with the VEGF-pathway genes — but the gene sets were checked first
+and they rule it out in both directions:
+
+| Page | Genes | VEGF-pathway genes present |
+|---|---|---|
+| retinitis pigmentosa | 1,755 | FLT1, PGF |
+| exudative vitreoretinopathy | 1,796 | FLT1, PGF |
+| retinopathy of prematurity | 275 | none |
+| neovascular glaucoma | 215 | none |
+
+The rule would be **inert where it is needed** — retinitis pigmentosa already carries FLT1 and PGF among the
+1,755 genes that G3 showed are mostly animal models — and **harmful where it is not**: anti-VEGF injection is the
+treatment of retinopathy of prematurity and of neovascular glaucoma, and both pages would lose it. R9b works on the
+thyroid and insulin axes because the pages it acts on (rheumatoid arthritis, multiple sclerosis) have small, mostly
+human gene sets without those genes. The axis table must not be extended to a class whose pathway genes are common in
+animal-model gene sets. Not registered, not run.
+
+---
+
+## Registered 12-12-2026 (home PC, night), before any run: R14 (contraindications and class warnings as a risk note)
+
+**Origin.** Error 3 of the page review: candidates that can worsen the disease appear with no warning at all — the
+antidepressants on bipolar disorder are the clearest case. R10 tried to read this out of the labels automatically and
+failed (P102, 39 of 50 wrong, and flagged candidates hit more), because naming a disease in a safety section usually
+means the drug is used near it. R14 does the opposite: two **curated** sources, no automatic reading, and it warns
+without removing anything, so no hit rate can move.
+
+**Source 1, MED-RT (VA / NLM, public domain, already in `data/ext/medrt.parquet`).** Its `CI_with` relation, 5,371
+drug–disease pairs. A shown candidate whose pair is there gets a risk note citing MED-RT.
+
+**Source 2, four class warnings quoted from current US labels**, fixed now in `resources/class_warnings.csv`; each row
+is a drug class by its DrugBank ATC text, a disease (the page's disease, its twins or a descendant of it), and the
+sentence of a current label that supports it:
+
+| ATC text | Disease | Quoted from |
+|---|---|---|
+| `antidepress` | bipolar disorder | «Activation of Mania/Hypomania: Screen patients for bipolar disorder.» (sertraline) |
+| `beta blocking agents, non-selective` | asthma | «bronchial asthma» among the contraindications (propranolol) |
+| `antipsychotic` | dementia | «Increased Mortality in Elderly Patients with Dementia-Related Psychosis» (boxed warning, fluphenazine) |
+| `thiazolidinedione` | heart failure | «Initiation in patients with established NYHA Class III or IV heart failure» among the contraindications (pioglitazone) |
+
+**Not covered, said plainly:** thrombolytics on abdominal aortic aneurysm and vigabatrin or lamotrigine on
+myoclonic-atonic epilepsy, the other two cases of the review. The US labels contraindicate thrombolytics for an
+**intracranial** aneurysm, not an abdominal aortic one, and say nothing about myoclonic seizures for vigabatrin or
+lamotrigine; MED-RT has alteplase against brain aneurysm and tenecteplase against coronary aneurysm, neither of which
+is the page's disease. Writing those rows from memory is not acceptable, so they wait for a citable source.
+
+**Rule (display only).** A matching candidate keeps its place and gains a risk note that says what the warning is and
+where it comes from, next to the existing P15 warning. Nothing is removed and nothing is reordered.
+
+**Check, fixed now.** 20 random new notes (seed 13), at most 2 wrong: right = the drug belongs to that class or the
+MED-RT pair is that drug and that disease, and the quoted source says what the note says. **Reported:** notes added,
+pages affected, and the bipolar disorder page before and after.
+
+Implementation: `resources/class_warnings.csv`, `evaluation/r14_warnings.py` → `docs/R14_WARNINGS.md`; `web/build.py`,
+`app.js` and i18n if released; DECISIONS P109.
+
+---
+
+## Registered 13-12-2026 (home PC, night), before any run: R15 (a page with no candidate says what is known instead)
+
+**Origin.** Error 5 of the page review: «pàgines buides o gairebé buides» — PMM2-CDG and Wolfram syndrome show
+nothing. They are not empty: PMM2-CDG has 2 associated genes, acetazolamide in a phase 3 trial and 12 proposed
+targets; Wolfram syndrome has 5 genes, seven drugs in phase 2 and 3 trials and 12 targets. What the page shows is an
+empty table under «candidates», a one-line warning that there is little information, and a line saying 25 candidates
+were hidden. 4,440 of the 10,042 pages have no candidate and no direct extension.
+
+**Rule, fixed now (display only).** When a page has no candidate and no direct extension, the empty table is replaced
+by a short block that states, from the page's own data and nothing else:
+- that no drug passes the evidence rules, and how many of the model's top 25 were hidden for want of evidence;
+- how many genes the disease has, and that the shared-genes line needs at least three in common with a disease that
+  has an approved drug, which a disease with few genes rarely reaches;
+- what is known anyway: the drugs already in trials for it, with their phase, and the number of proposed targets,
+  each pointing at the section below that holds them.
+Nothing is added, removed or reordered, and every number comes from the page's own fields.
+
+**Check, fixed now.** 20 random pages of the 4,440 (seed 15): right = every number and claim in the block matches
+that page's data (genes, hidden count, trial drugs and phases, targets) and the page indeed has no candidate and no
+extension. At most 1 of 20 wrong, since the claims are arithmetic. **Reported:** how many of the 4,440 have trials
+or targets to show and how many have neither.
+
+Implementation: `web/public/app.js` and i18n in three languages (no change to `web/build.py`: the fields are already
+on the page), `evaluation/r15_check.py` → `docs/R15_EMPTY_PAGES.md`; DECISIONS P110.
+
+**Result (13-12-2026):** adopted and deployed (P110). 4,445 pages; all verified, 0 fail.
+
+---
+
+## Registered 13-12-2026 (home PC, night), before any run: R16 (the specific-therapy rules read human evidence only)
+
+**Origin.** Cerliponase alfa, an enzyme replacement for TPP1 deficiency, is still offered on the Parkinson disease
+page although R5 (P89) exists to stop exactly that. The reason is in the gene sets: Parkinson disease has 615
+associated genes, TPP1 among them, but **only through an Open Targets animal model** — 282 of its genes are
+animal-model links and TPP1 is not in the 325 with human evidence. The same holds for retinitis pigmentosa, where
+1,651 of 1,755 genes come from mouse models. R5, R9b (P103) and R5d (P108) ask «is this gene a gene of the disease?»
+and a mouse knockout answers yes for almost anything, so on a gene-rich page they never fire.
+
+**Change, fixed now.** The gene test of those three rules — and only of those three; the shared-genes evidence line
+is untouched, G3 decided that (P93) — reads **human evidence only**: `disease_protein` (PrimeKG's curated
+associations) plus Open Targets `genetic_association`, `genetic_literature` and `somatic_mutation`. Open Targets
+`animal_model` and `rna_expression` no longer count. In code, `GENES_SPECIFIC` in `web/build.py` stops being
+`GENES_ALL`. Everything else of the three rules is unchanged: the disease, its twins and its descendants, pages with
+no gene left alone, drugs already indicated untouched.
+
+**Criteria, fixed now (R5's, applied to what changes).** The subset this adds to the removals must (a) hit below 5 %
+on the benchmark (zero-shot 1–5) and on the nine areas, external reported, with the manual check deciding when fewer
+than 20 of them fall in a test set; and (b) pass a manual check of 20 random newly removed website entries (seed 16),
+at most 2 wrong, where wrong = the drug is approved, a guideline treatment or in a phase 2–3 trial for that disease
+or a more specific form. **Reported:** entries added per table, pages affected, cerliponase alfa on Parkinson disease,
+and any page that loses a therapy whose only link to the gene was a mouse model but where the therapy is in fact used.
+
+Implementation: `web/build.py` (`GENES_SPECIFIC`), `evaluation/r16_check.py` → `docs/R16_HUMAN_GENES.md`;
+DECISIONS P111.
+
 ## What to update after each item
 
 DECISIONS (new entries P41…, one per item), STATUS, the Claude Doc of the preprint (re-export to
