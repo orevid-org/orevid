@@ -155,6 +155,8 @@
     "marker_absent": "absent",
     "marker_present": "present",
     "excluded_marker": "Not shown because they act on a marker that is absent in this subtype:",
+    "excluded_enzyme": "Not shown because they act on a specific gene that is not associated with this disease:",
+    "excluded_axis": "Not shown because they act on an organ axis (thyroid, insulin) that no gene of this disease points to:",
     "c_generic": "Generic",
     "c_studied": "Studied",
     "generic_help": "Generic or biosimilar on the market (US: FDA Orange Book and Purple Book; EU: EMA, centrally authorised medicines only). Otherwise, the year the latest US patent or exclusivity ends. Not a ranking criterion.",

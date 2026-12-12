@@ -1,0 +1,17 @@
+drug,genes,axis,note
+Insulin aspart,INS;INSR;IGF1R,insulin,ATC: insulins and analogues
+Insulin beef,INS;INSR;IGF1R,insulin,ATC: insulins and analogues
+Insulin degludec,INS;INSR;IGF1R,insulin,ATC: insulins and analogues
+Insulin detemir,INS;INSR;IGF1R,insulin,ATC: insulins and analogues
+Insulin glargine,INS;INSR;IGF1R,insulin,ATC: insulins and analogues
+Insulin glulisine,INS;INSR;IGF1R,insulin,ATC: insulins and analogues
+Insulin human,INS;INSR;IGF1R,insulin,ATC: insulins and analogues
+Insulin lispro,INS;INSR;IGF1R,insulin,ATC: insulins and analogues
+Insulin pork,INS;INSR;IGF1R,insulin,ATC: insulins and analogues
+Benzylthiouracil,TPO;TSHR;TG;SLC5A5;DUOX2,thyroid,ATC: antithyroid preparations
+Carbimazole,TPO;TSHR;TG;SLC5A5;DUOX2,thyroid,ATC: antithyroid preparations
+Dibromotyrosine,TPO;TSHR;TG;SLC5A5;DUOX2,thyroid,ATC: antithyroid preparations
+Methimazole,TPO;TSHR;TG;SLC5A5;DUOX2,thyroid,ATC: antithyroid preparations
+Methylthiouracil,TPO;TSHR;TG;SLC5A5;DUOX2,thyroid,ATC: antithyroid preparations
+Potassium perchlorate,TPO;TSHR;TG;SLC5A5;DUOX2,thyroid,ATC: antithyroid preparations
+Propylthiouracil,TPO;TSHR;TG;SLC5A5;DUOX2,thyroid,ATC: antithyroid preparations

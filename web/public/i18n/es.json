@@ -155,6 +155,8 @@
     "marker_absent": "ausente",
     "marker_present": "presente",
     "excluded_marker": "No se muestran porque actúan sobre un marcador ausente en este subtipo:",
+    "excluded_enzyme": "No se muestran porque actúan sobre un gen concreto que no está asociado a esta enfermedad:",
+    "excluded_axis": "No se muestran porque actúan sobre un eje (tiroides, insulina) al que no apunta ningún gen de esta enfermedad:",
     "c_generic": "Genérico",
     "c_studied": "Estudiado",
     "generic_help": "Genérico o biosimilar comercializado (EE. UU.: FDA Orange Book y Purple Book; UE: EMA, solo medicamentos de autorización centralizada). Si no hay, el año en que acaba la última patente o exclusividad en EE. UU. No cuenta para el orden.",

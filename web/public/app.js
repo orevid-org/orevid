@@ -476,7 +476,9 @@ async function showDisease(id) {
       ${d.little_info ? `<p class="warning">${t("little_info")}</p>` : ""}
       ${candidateTable("candidates", d.candidates, d.name)}
       ${d.hidden ? `<p class="muted">${t("hidden").replace("{n}", d.hidden)}</p>` : ""}
-      ${(d.excluded_marker || []).length ? `<p class="muted">${t("excluded_marker")} ${d.excluded_marker.map(([n, m]) => `${esc(n)} (${esc(m)})`).join(", ")}</p>` : ""}</div>
+      ${(d.excluded_marker || []).length ? `<p class="muted">${t("excluded_marker")} ${d.excluded_marker.map(([n, m]) => `${esc(n)} (${esc(m)})`).join(", ")}</p>` : ""}
+      ${(d.excluded_enzyme || []).length ? `<p class="muted">${t("excluded_enzyme")} ${d.excluded_enzyme.map(([n, m]) => `${esc(n)} (${esc(m)})`).join(", ")}</p>` : ""}
+      ${(d.excluded_axis || []).length ? `<p class="muted">${t("excluded_axis")} ${d.excluded_axis.map(([n, m]) => `${esc(n)} (${esc(m)})`).join(", ")}</p>` : ""}</div>
     <div class="card"><h3>${t("targets")}</h3><p class="help">${t("targets_help")}</p>${targets(d.targets)}</div>
     ${d.no_use.length || d.excluded.length ? `<details class="card exploratory"><summary><h3>${t("no_use")}</h3></summary>
       <p class="help">${t("no_use_help")}</p>

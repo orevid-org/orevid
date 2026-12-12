@@ -345,6 +345,7 @@ class DiseasePages:
         self.n_genes = np.diff(self.g.M(GENES_ALL).indptr)
         self.markers = marker_rules(gc, self.children, self.targets_f)
         self.enzyme = enzyme_rules(gc)  # R5: enzyme-specific therapies -> the genes of their enzyme
+        self.axis = enzyme_rules(gc, "axis_specific_drugs.csv")  # R9b (P103): organ-axis drugs -> their axis genes
         self.neoplastic, self.cancer_drugs = cancer_rule_sets(gc)  # R8c (P91)
         self.neoplastic_names = {gc.name(x) for x in self.neoplastic}
         self.practical, self.trials_pair, self.papers_pair = practical_tables()
@@ -415,6 +416,16 @@ class DiseasePages:
             enzyme_block = {f: "/".join(sorted(g.name(x) for x in gs)) for f, gs in self.enzyme.items()
                             if genes_d and not gs & genes_d}  # no gene known: the enzyme cannot be ruled out
         removed_enzyme = {}
+        # R9b (P103): a drug of one organ axis (antithyroid agents, insulins) on a disease with genes, none of them
+        # of that axis: methimazole on rheumatoid arthritis through Graves disease, insulin on multiple sclerosis
+        # through type 1 diabetes. Same shape and same gene set as R5.
+        axis_block = {}
+        if self.axis:
+            genes_a = genes_d if self.enzyme else {x for m in {d} | self.descendant_set(d) | set(dt)
+                                                   for x in g.neighbors(m, GENES_SPECIFIC)}
+            axis_block = {f: "/".join(sorted(g.name(x) for x in gs)) for f, gs in self.axis.items()
+                          if genes_a and not gs & genes_a}
+        removed_axis = {}
 
         def known_or_unfit(f):
             # already approved (also by name: twins), diagnostic, contraindicated here, veterinary only
@@ -423,7 +434,7 @@ class DiseasePages:
                     or f in contra or bool(fam & names_contra) or status.get(f) == "veterinary only")
 
         def excluded(f):
-            return known_or_unfit(f) or f in marker_block or f in enzyme_block
+            return known_or_unfit(f) or f in marker_block or f in enzyme_block or f in axis_block
 
         # R8c (P91): on a non-neoplastic disease, an antineoplastic (L01) or endocrine-therapy (L02) drug whose
         # shared-genes line rests only on neoplasms is hidden (imatinib on pemphigus, doxorubicin on malformations).
@@ -447,6 +458,8 @@ class DiseasePages:
                     removed_marker.setdefault(g.name(f), marker_block[f])
                 elif f in enzyme_block and not known_or_unfit(f):
                     removed_enzyme.setdefault(g.name(f), enzyme_block[f])
+                elif f in axis_block and not known_or_unfit(f):
+                    removed_axis.setdefault(g.name(f), axis_block[f])
                 continue
             seen += 1
             in_ext = [m for m in g.neighbors(f, INDICATION) if m in extensions]
@@ -509,7 +522,8 @@ class DiseasePages:
             "n_descendants": self.descendants(d),
             "markers": sorted({(m, st) for m, st, _ in self.markers.get(d, [])}),
             "excluded_marker": [[n, m] for n, m in removed_marker.items()],
-            "excluded_enzyme": [[n, m] for n, m in removed_enzyme.items()]}
+            "excluded_enzyme": [[n, m] for n, m in removed_enzyme.items()],
+            "excluded_axis": [[n, m] for n, m in removed_axis.items()]}
         # Display-only framing (web/framing.py): genes by source (G3 display, P93), trials with their registered
         # condition and the MONDO / HPO notes (F1b, F1c, P94). F1a («for a feature») failed its check and is not shown.
         from web.framing import frame
@@ -643,11 +657,11 @@ def cancer_rule_sets(g):
     return neo, cancer
 
 
-def enzyme_rules(g):
+def enzyme_rules(g, name="enzyme_specific_drugs.csv"):
     """R5, R5b: {drug node: genes of the diseases it is specific to} from resources/enzyme_specific_drugs.csv
     (enzyme replacement, chaperones, antisense and gene therapies, single-factor replacement; DrugBank targets do not
     name these genes)."""
-    f = ROOT / "resources" / "enzyme_specific_drugs.csv"
+    f = ROOT / "resources" / name
     if not f.exists():
         return {}
     t = pd.read_csv(f)
@@ -658,7 +672,7 @@ def enzyme_rules(g):
     res = {}
     for drug, genes in zip(t.drug, t.genes):
         missing = [s for s in genes.split(";") if s not in gene]
-        assert not missing, f"enzyme_specific_drugs.csv: genes not in the graph for {drug}: {missing}"
+        assert not missing, f"{name}: genes not in the graph for {drug}: {missing}"
         for x in by_name.get(drug, []):
             res[x] = {gene[s] for s in genes.split(";")}
     return res

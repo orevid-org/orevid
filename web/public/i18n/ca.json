@@ -155,6 +155,8 @@
     "marker_absent": "absent",
     "marker_present": "present",
     "excluded_marker": "No es mostren perquè actuen sobre un marcador absent en aquest subtipus:",
+    "excluded_enzyme": "No es mostren perquè actuen sobre un gen concret que no està associat a aquesta malaltia:",
+    "excluded_axis": "No es mostren perquè actuen sobre un eix (tiroide, insulina) al qual no apunta cap gen d'aquesta malaltia:",
     "c_generic": "Genèric",
     "c_studied": "Estudiat",
     "generic_help": "Genèric o biosimilar comercialitzat (EUA: FDA Orange Book i Purple Book; UE: EMA, només medicaments d'autorització centralitzada). Si no n'hi ha, l'any que acaba l'última patent o exclusivitat als EUA. No compta per a l'ordre.",

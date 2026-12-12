@@ -1571,6 +1571,67 @@ DECISIONS P102.
 
 **Result (12-12-2026):** not released (P102). 330 flags on 176 pages; criterion (b) fails in the opposite direction (flagged candidates hit 69.9 % against 35.1 % on the benchmark and would remove 7-18 % of the top-25 hits) and criterion (a) fails (39 of 50 wrong). None of the five motivating pairs is flagged. `docs/R10_LABEL_WARNINGS.md`.
 
+---
+
+## Registered 12-12-2026 (home PC, night), before any run: R9 (a drug whose axis the page's disease does not share)
+
+**Origin.** Error 3 of the page review (12-12): the rheumatoid arthritis page proposes methimazole, carbimazole and
+dibromotyrosine through Graves disease and thyrotoxicosis; the multiple sclerosis page proposes insulin lispro and
+glargine through type 1 diabetes. The shared genes are real (HLA, PTPN22, CTLA4 and the other autoimmunity genes), but
+the drug acts on an organ axis the page's disease has nothing to do with.
+
+**What this is not.** «The drug's target must be among the shared genes» was already tested and failed: P29 (expert
+review) measured it and the removed subset hit 23 % against 22 % kept, no effect. R9 therefore keeps that filter only
+as a control, re-measured on today's pipeline, and decides on a narrow curated rule of R5's shape instead.
+
+- **R9a, control (reported, never adopted).** A shared-genes candidate whose drug has no target (`TARGET`) among the
+  genes shared between the page's disease and the via disease. Reported: its hit rate against the kept candidates on
+  the benchmark (zero-shot 1–5), the areas and the external exam, and how many website entries it would remove. This
+  repeats P29 on the current graph and rules; if it again shows no difference, the «mechanistic coherence» family is
+  closed and recorded as such.
+
+- **R9b, axis-specific drugs (decided).** As R5 (P89), with a second table fixed now,
+  `resources/axis_specific_drugs.csv`, built mechanically from the DrugBank ATC text of each graph drug:
+
+  | ATC text (any level, lower-case substring) | Axis genes | Not counted when the text also says |
+  |---|---|---|
+  | `antithyroid preparations` | TPO, TSHR, TG, SLC5A5, DUOX2 | – |
+  | `insulins and analogues` | INS, INSR, IGF1R | `glp-1`, `excl. insulins` |
+
+  The second column of exclusions is part of the mechanical rule and was fixed before any hit rate was computed: a
+  drug sold in a combination product inherits the partner's ATC text, which is how liraglutide and lixisenatide
+  (GLP-1 agonists, widely studied in obesity, NASH and Alzheimer disease) first appeared in the list. The table that
+  results has **16 drugs**: 7 thyroid (methimazole, carbimazole, propylthiouracil, methylthiouracil,
+  benzylthiouracil, dibromotyrosine, potassium perchlorate) and 9 insulins. Matching by target instead of ATC was
+  rejected because DrugBank gives dibromotyrosine, methylthiouracil, benzylthiouracil and insulin beef no useful
+  target, and dibromotyrosine is one of the motivating cases.
+
+  A candidate of that table is removed from a page when the page's disease — with its twins and its descendants, as
+  R5 — has at least one associated gene (`GENES_ALL`) and none of them is an axis gene of the drug. Pages with no gene
+  at all are untouched, and a drug already indicated, off-label or contraindicated there is not a candidate anyway.
+  Removed candidates are listed under the page's «excluded» note, as R5's are.
+
+  **Classes deliberately left out**, so the list is not widened after seeing results: thyroid hormones (liothyronine
+  augments antidepressants in depression, a real off-label use the rule would hide), vasopressin and analogues
+  (desmopressin releases von Willebrand factor and is used in haemophilia A, which the thirst axis does not explain),
+  oral glucose-lowering drugs (metformin is studied in cancer and PCOS) and corticosteroids. Adding any of them needs
+  its own registration.
+
+**Criteria for R9b, fixed now (R5's).** (a) The removed subset must hit below 5 % on the benchmark (zero-shot 1–5) and
+on the nine areas, with the external exam reported; if fewer than 20 removed candidates fall in a test set, that rate
+is reported and the decision rests on the manual check. (b) Manual check: 20 random removed website entries (seed 9);
+wrong = the drug is approved, a guideline treatment or in a phase 2–3 trial for that disease or a more specific form
+of it. At most 2 of 20 wrong. Released only if both pass; the author decides on adoption.
+
+**Reported, not deciding:** the motivating pairs (methimazole, carbimazole and dibromotyrosine on rheumatoid
+arthritis; insulin lispro and glargine on multiple sclerosis) and whether each is removed; the number of pages and
+entries affected; and the overlap between what R9a and R9b would remove.
+
+Implementation: `resources/axis_specific_drugs.csv`, `evaluation/r9_axis.py` → `docs/R9_AXIS.md`; `web/build.py`
+(`enzyme_rules` gains the second table) if adopted; DECISIONS P103.
+
+**Result (12-12-2026):** R9b passes both criteria (20/20 manual, removed subset 0 % where measurable, all five motivating pairs removed) and is **adopted by the author's decision**: 95 entries off 40 pages, deployed with a note on each page saying why (`app.js?v=44`). R9a confirms P29 (removed candidates hit 22.7 % against 28.5 % kept) and is not adopted; the mechanistic-coherence family is closed. `docs/R9_AXIS.md`, `docs/R9_APPLIED.md`, DECISIONS P103.
+
 ## What to update after each item
 
 DECISIONS (new entries P41…, one per item), STATUS, the Claude Doc of the preprint (re-export to

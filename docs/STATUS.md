@@ -1,4 +1,4 @@
-# Project status and how to continue (updated 12-12-2026, evening)
+# Project status and how to continue (updated 12-12-2026, night)
 
 Hand-over document between sessions and computers. Read this first, then `README.md` and
 `docs/DECISIONS.md` (decision log with the validation status of every rule).
@@ -660,6 +660,25 @@ or new release was needed.
 rheumatoid arthritis, insulin on multiple sclerosis) is not registered yet, and neither are the other errors listed
 under 12 December. The clinician e-mails were waiting for R10 and R8d: both failed, so the pages are unchanged and
 the review's diagnosis stands.
+
+## 12 December 2026, night (home PC)
+
+- **R9 registered and run** (error 3 of the page review). **R9b adopted and deployed (P103):** a drug of
+  `resources/axis_specific_drugs.csv` (16: 7 antithyroid, 9 insulins, built from the ATC text) is removed from a page
+  whose disease, twins and descendants have genes and none of them is an axis gene — R5's shape and R5's criteria.
+  20 of 20 right in the manual check, removed subset hits 0 % where measurable, and all five motivating pairs go
+  (methimazole, carbimazole and dibromotyrosine on rheumatoid arthritis; insulin lispro and glargine on multiple
+  sclerosis). 95 entries off 40 pages, 34 drugs take their place; the pages now say why, and so do R5's removals,
+  which were computed but never displayed (`excluded_enzyme`, `excluded_axis`; `app.js?v=44`, three languages).
+  Known weakness, outside the sample: insulin on AKT2 lipodystrophy and HNF1A hyperinsulinism (6 entries), where
+  insulin does treat the diabetes of the disease; widening the axis genes would be tuning after the result and needs
+  its own registration.
+- **R9a not adopted, and the «mechanistic coherence» family is closed.** P29's filter (the drug's target must be among
+  the shared genes), re-measured on today's pipeline: removed candidates hit 22.7 % against 28.5 % kept on the
+  benchmark, 27.5 against 28.4 on the areas, 3.5 against 7.2 on the external exam. It would take 35,411 shown
+  candidates off 4,365 pages and about a quarter of them are right. Measured twice now, same answer: do not try again.
+- Noted while applying: in the exploratory «no use» list, drugs tied on score can swap places because `np.argsort` is
+  not stable (1 entry of 129 changes). Cosmetic, pre-existing, not from R9b.
 
 ## Next steps
 
