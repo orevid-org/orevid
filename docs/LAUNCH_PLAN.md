@@ -28,6 +28,14 @@ launch day forms an opinion that is hard to change, so the visible errors go fir
 
 ## Phase 2 (about two weeks later): launch day
 
+**Postponed to 12 January 2027 (decided 12-12-2026).** The launch texts are drafted (home PC), but a review of 22
+disease pages found dangerous or absurd entries a specialist would see at once (STATUS, 12 December). R10 (label
+warnings) and R8d (chemotherapy on cancer-predisposition syndromes) go first. Channels revised: Biostars («Tool») and
+r/MachineLearning ([R], framed as the popularity-baseline result) reach people without followers; Mastodon and Bluesky
+with hashtags; LinkedIn for the personal network; three to five people asked to share. r/bioinformatics removes
+software promoted by its own author. E-mails to clinicians wait for the same fixes; e-mails about the benchmark and the
+evaluation (to methods researchers) do not depend on the pages.
+
 - **r/bioinformatics** post (to draft; check the subreddit's self-promotion rules first) and the **Bluesky thread**
   (`OREVID_anunci_Bluesky_Mastodon.txt` on the work PC's desktop; numbers updated to the v3), the same day; pin the
   thread to the profile. Mastodon: the same thread.

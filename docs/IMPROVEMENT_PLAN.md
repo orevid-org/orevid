@@ -1364,6 +1364,44 @@ embeddings, do not redistribute them; the code downloads them from Bioteque (`so
 `docs/N3_BIOTEQUE.md`; DECISIONS P96; if adopted, `graph.py` / `evaluation/txgnn.py` feature set, leaderboard, a new
 release and the Method page.
 
+---
+
+## Registered 11-11-2026 (home PC), before any download: Q1 (targets predicted from chemical structure, QSAR)
+
+**Origin.** Author's request (11-11). Measured off-targets (P1/P1b) found new drugs better than chance on the
+temporal set but added nothing to the model; chemical similarity as metapaths did not help (TXGNN_EVALUATION).
+Q1 asks whether targets *predicted* from structure, which reach drugs with few or no measured activities, do.
+
+**Training data, fixed now:** ChEMBL 37 (`chembl_37_sqlite.tar.gz`, EBI FTP; CC BY-SA 3.0, attribution): activities
+with `pchembl_value` ≥ 6 (IC50, Ki, Kd, EC50), on targets of type SINGLE PROTEIN in *Homo sapiens*, no
+`data_validity_comment`, not flagged `potential_duplicate`; compounds with a standard InChIKey and canonical SMILES;
+each activity keeps the year of its document. ChEMBL's published per-target conformal models (ChEMBL 32) are not used:
+they cannot be restricted by year and need old library versions.
+
+**Model, fixed now (nearest neighbour, as SEA-like target prediction):** Morgan fingerprints radius 2, 2,048 bits (as
+`sources/structure.py`). For drug c and target t, score(c, t) = the highest Tanimoto similarity between c and any
+compound active on t, excluding compounds that share c's InChIKey connectivity block (first 14 characters: c itself,
+its salts and stereoisomers). t is a **predicted target** of c when score ≥ 0.5. Predicted off-targets = predicted
+targets that are not c's targets in the graph (`TARGET`). Drugs: graph drug nodes with an InChIKey and SMILES
+(ChEMBL, as N3's matching); targets → genes through ChEMBL's UniProt mapping (`chembl_uniprot_mapping.txt`) and HGNC.
+No threshold is tuned on any result.
+
+**Column, fixed now:** Q(c, d) = log(1 + number of genes of d (`GENES_ALL`, the graph the model sees) among c's
+predicted off-targets), as P1's column. For the temporal test only activities from documents published before 2015
+are used (and the cutoff graph's genes and targets).
+
+**Gate (P1b's, fixed now):** the column alone ranks the candidates; Recall@100 against random on (i) the benchmark's
+no-prior-use positives (zero-shot 1–5) and (ii) the dated temporal 2015 no-prior-use positives
+(`evaluation/p1_offtargets.py` `gate_sets`). **Passes** if the difference with random has a 95 % interval above 0 on
+either set. **Model test, only if the gate passes:** the column added to the production model with I4's rule
+(no-prior-use Recall@100 up with a 95 % interval excluding 0 on both the benchmark and the areas; overall zero-shot not
+down by more than 0.01). **Reported, not deciding:** coverage (PrimeKG drugs with ≥ 1 predicted target and with ≥ 1
+predicted off-target; share whose nearest active neighbour has Tanimoto ≥ 0.5, the applicability domain), the
+external exam, and a hand check of 20 random predicted off-targets against ChEMBL / the literature.
+Showing predicted targets on the website is a separate decision, not covered here. Implementation:
+`sources/chembl_qsar.py` (download, extraction, predictions → `data/ext/qsar_targets.parquet`), `evaluation/q1_qsar.py`
+→ `docs/Q1_QSAR.md`; DECISIONS P100 (P97 is MC1: both were numbered on different computers).
+
 ## Registered 13-11-2026, on the work PC, before any download: MC1, BL1–BL3, MX1, CC1 (from Every Cure's awesome list)
 
 **Origin.** The 30 entries of https://github.com/everycure-org/awesome-ai-drug-repurposing (the list that includes
@@ -1437,6 +1475,95 @@ From the list's «Clinical successes»: **lenalidomide (with dexamethasone) for 
 the drug's rank on the disease's page, the section it falls in (shown, hidden, below the top 25), its evidence lines,
 and whether the pair is already a training label (then it is not a control). Two cases decide nothing; they are
 reported in `docs/CC1_CONTROLS.md` and may be cited as illustrations only.
+
+## Registered 12-12-2026 (home PC), before any run: R8d (cancer-predisposition syndromes) and R10 (labels that warn against a candidate)
+
+**Origin.** Before writing to clinicians, the author asked for a review of 22 disease pages as an expert in each
+disease would read them (12-12; notes kept on the home PC, not public). Only 3–4 pages held up. Two kinds of wrong
+entries matter most because they are dangerous or plainly absurd for a clinician, and both have a mechanical cause:
+
+1. **Chemotherapy on Diamond-Blackfan anaemia** (tegafur, capecitabine, docetaxel, daunorubicin…, through genes shared
+   with gastric, prostate and breast carcinomas and leukaemias). R8c (P91) should hide them, but R8c counts as
+   neoplastic every descendant of the graph root «hereditary neoplastic syndrome», and Diamond-Blackfan anaemia sits
+   there through «polymalformative genetic syndrome with increased risk of developing cancer». The page is treated as
+   a cancer, so R8c does not act. 183 graph diseases (105 with a page) are neoplastic for R8c only through that root
+   or through MONDO:0023370 «neoplastic disease or syndrome», and not under «cancer», «benign neoplasm» or MONDO:0005070
+   «neoplasm». They are mixed: pure predisposition (Diamond-Blackfan anaemia, dyskeratosis congenita,
+   Li-Fraumeni syndrome, xeroderma pigmentosum) next to syndromes whose own manifestations are tumours (tuberous
+   sclerosis, neurofibromatosis, «susceptibility to» a given cancer).
+2. **Candidates the drug's own label warns against**: antidepressants (reboxetine, moclobemide, MAO inhibitors) on
+   bipolar disorder, through anxiety disorder; vigabatrin and lamotrigine on myoclonic-atonic epilepsy; alteplase and
+   tenecteplase on abdominal aortic aneurysm, through myocardial infarction and stroke. Nothing in the model reads
+   the safety sections of labels; the P15 risk rule only uses PrimeKG contraindications of related diseases.
+
+Not registered here (noted for later): antithyroid drugs on rheumatoid arthritis and insulin on multiple sclerosis
+(the drug acts on what the diseases do not share: a «target among the shared genes» rule, R9, needs its own
+registration); local anaesthetics on psoriasis through a PrimeKG indication for «dermatitis»; eye drugs on retinitis
+pigmentosa through thousands of mostly animal-model genes (as G3).
+
+### R8d: a cancer-predisposition syndrome is neoplastic only if tumours are a common manifestation
+
+**Definition, fixed now.** A graph disease is neoplastic for R8c if it is (a) a descendant of the graph roots «cancer»
+or «benign neoplasm», or under MONDO:0005070 «neoplasm» in the full MONDO (as R8c); or (b) neoplastic for R8c only
+through «hereditary neoplastic syndrome» or MONDO:0023370, **and** tumours are a common manifestation: its name
+contains a word of R8b's list (`NAME_WORDS` in `evaluation/r8_check.py`) or «polyposis», «hamartoma»,
+«neurofibromatosis», «tumor», «tumour»; or the current HPO annotations (`data/ext/hpo_current.parquet`) give a
+phenotype under HP:0002664 «Neoplasm» (`data/raw/hpo/hp.obo`, is_a) with frequency obligate, very frequent or
+frequent (HP:0040280–HP:0040282), or a fraction or percentage of at least 30 %. Annotations without a frequency do
+not count. Everything else of R8c (cancer drugs = ATC L01/L02; a candidate is hidden only if every significant
+shared-genes disease that brings it is neoplastic; direct extensions are never hidden) is unchanged.
+
+**Report first:** how many of the 183 nodes (105 pages) stay neoplastic and how many leave, with their names, and
+explicitly Diamond-Blackfan anaemia, Li-Fraumeni syndrome, xeroderma pigmentosum, tuberous sclerosis,
+neurofibromatosis type 1 and familial adenomatous polyposis (reported, not deciding).
+
+**Criteria (as R8c):** on the pages that leave the neoplastic set, the newly hidden candidates must hit below 5 % on
+the benchmark and on the areas (external reported); if fewer than 20 newly hidden candidates fall in the test sets,
+those rates are reported and the decision rests on the manual check alone. **Manual check:** 20 random newly hidden
+website entries (seed 3); wrong = the drug is an approved treatment, a guideline treatment or in a phase 2–3 trial
+for a tumour or other manifestation of that syndrome (checked on ClinicalTrials.gov, the label or a guideline);
+released only if at most 2 of 20 are wrong. The author decides on adoption.
+
+Implementation: `evaluation/r8_check.py d` → `docs/R8D_PREDISPOSITION.md`; `web/build.py` (`cancer_rule_sets`);
+DECISIONS P101.
+
+### R10: a candidate whose current US label warns against its use in the page's disease is removed and shown as a risk
+
+**Source, fixed now.** openFDA drug labels already downloaded for N4 (`data/raw/openfda/drug-label-*.json.zip`, the
+October 2026 files; public domain), read with `sources/drug_status.py`'s matching of drugs (`moiety`, single-substance
+labels before combination products) and diseases (`disease_names`: graph name, twins, Open Targets exact synonyms;
+names shorter than 4 characters left out). Sections read: `contraindications`, `boxed_warning`,
+`warnings_and_cautions`, `warnings`. A new cache, `data/ext/fda_safety.parquet`, keeps those sections per label.
+
+**Rule, fixed now.** For a candidate drug c on the page of disease d (shared-genes candidates and direct extensions,
+the website's top 25): c is **flagged** if a sentence of those sections names d (whole-word match as `_pat`, with
+`_qualifier_ok` for «type 1 / type 2») in a single-substance current label of c. Names of d's direct broader terms
+are **not** used (a label warning about «seizures» would flag every epilepsy). Negated sentences («has not been
+associated with…») do not flag. A flagged candidate leaves the list (no other drug takes its place, as R8c) and
+appears under a «The label warns against this use» note with the sentence and the DailyMed link. Drugs already
+indicated for d are not candidates and are untouched.
+
+**Report first (not deciding):** flags per page (mean, maximum), pages with at least one flag, and whether the
+motivating pairs are flagged: reboxetine, moclobemide and the other antidepressants shown on bipolar disorder;
+vigabatrin and lamotrigine on myoclonic-atonic epilepsy; alteplase on abdominal aortic aneurysm.
+
+**Criteria.**
+(a) **Precision, manual:** 50 random flagged website pairs (seed 10), each read on the label page: right = the quoted
+section warns against, restricts or calls for caution in using the drug in that disease; wrong = the match is
+incidental (the disease named as an indication of another product, in a list of conditions studied, as an adverse
+reaction frequency table heading, or a different disease with a shared word). Gate: at most 2 of 50 wrong (as D1's
+release check).
+(b) **It must not remove treatments:** on the benchmark (zero-shot 1–5), the areas and the external exam, flagged
+candidates in the top 25 must hit less often than unflagged ones, and the hits removed must be under 2 % of all hits
+in the top 25 of each test (reported with disease-level intervals).
+Released only if (a) and (b) both pass; the author decides on adoption.
+
+Relation to MC1c (MeDIC contraindications in the risk warning, registered 13-11): independent; if both are adopted,
+a candidate flagged by either is removed. Relation to D1 (P56, «may worsen this disease» not released): D1 inferred
+risk from contraindications of related diseases; R10 reads the label of the drug for the disease itself.
+
+Implementation: `sources/fda_safety.py`, `evaluation/r10_labels.py` → `docs/R10_LABEL_WARNINGS.md`; `web/build.py`;
+DECISIONS P102.
 
 ## What to update after each item
 
