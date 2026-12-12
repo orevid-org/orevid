@@ -1364,6 +1364,8 @@ embeddings, do not redistribute them; the code downloads them from Bioteque (`so
 `docs/N3_BIOTEQUE.md`; DECISIONS P96; if adopted, `graph.py` / `evaluation/txgnn.py` feature set, leaderboard, a new
 release and the Method page.
 
+**Result (run 11-11-2026, decided 12-12-2026):** not adopted (P96). Coverage passed the 30 % floor; no-prior-use Recall@100 +0.0274 (+0.0000 to +0.0760) on the benchmark and +0.0112 (−0.0190 to +0.0448) on the areas, so the rule's «interval excluding 0 on both» fails on both. External exam +0.0007; dated 2015 temporal test +0.0053 (−0.0038 to +0.0150), reported only. `docs/N3_BIOTEQUE.md`.
+
 ---
 
 ## Registered 11-11-2026 (home PC), before any download: Q1 (targets predicted from chemical structure, QSAR)
@@ -1527,6 +1529,8 @@ released only if at most 2 of 20 are wrong. The author decides on adoption.
 Implementation: `evaluation/r8_check.py d` → `docs/R8D_PREDISPOSITION.md`; `web/build.py` (`cancer_rule_sets`);
 DECISIONS P101.
 
+**Result (12-12-2026):** not released (P101). 90 of the 183 nodes leave the neoplastic set (35 with a page), 101 candidates on 17 pages would be newly hidden; the hit rates are uninformative (0 of 13 on the areas) and the manual check fails, 13 of 20 wrong: for a cancer-predisposition syndrome the hidden drugs are the treatments of its own tumours. `docs/R8D_PREDISPOSITION.md`.
+
 ### R10: a candidate whose current US label warns against its use in the page's disease is removed and shown as a risk
 
 **Source, fixed now.** openFDA drug labels already downloaded for N4 (`data/raw/openfda/drug-label-*.json.zip`, the
@@ -1564,6 +1568,8 @@ risk from contraindications of related diseases; R10 reads the label of the drug
 
 Implementation: `sources/fda_safety.py`, `evaluation/r10_labels.py` → `docs/R10_LABEL_WARNINGS.md`; `web/build.py`;
 DECISIONS P102.
+
+**Result (12-12-2026):** not released (P102). 330 flags on 176 pages; criterion (b) fails in the opposite direction (flagged candidates hit 69.9 % against 35.1 % on the benchmark and would remove 7-18 % of the top-25 hits) and criterion (a) fails (39 of 50 wrong). None of the five motivating pairs is flagged. `docs/R10_LABEL_WARNINGS.md`.
 
 ## What to update after each item
 
