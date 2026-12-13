@@ -1989,6 +1989,60 @@ Implementation: `web/build.py` (a GenCC-based gene set for `GENES_SPECIFIC`), `e
 Still without any source after the night: thrombolytics on abdominal aortic aneurysm, and vigabatrin or lamotrigine
 on myoclonic-atonic epilepsy (R14 states why).
 
+---
+
+## Registered 13-12-2026 (home PC), before any run: R18 (photosensitisers, which do nothing without a laser)
+
+**Origin.** Talaporfin is a candidate on glioblastoma and on idiopathic pulmonary fibrosis, porfimer sodium is in the
+tumour block of Li-Fraumeni syndrome. They are photodynamic agents: inert until a laser is aimed at the lesion. Last
+night the class could not be defined mechanically (the plan says so under «Considered and not registered»); ChEMBL's
+`drug_mechanism` table, in the ChEMBL 37 database downloaded for Q1, closes that gap.
+
+**Class, fixed now.** A drug is a photosensitiser when **either** its ChEMBL mechanism of action contains
+«photosensit» or «photodynamic» (temoporfin, talaporfin, fimaporfin, padeliporfin, padoporfin), **or** the indications
+text of a current single-substance US label mentions «laser light», «laser illumination», «photodynamic therapy»,
+«light activation» or «photoactivated» (aminolevulinic acid, porfimer sodium). The ATC route is **not** used: ATC
+L01XD mixes photodynamic with radiation sensitisers and would pull in efaproxiral. Verteporfin stays out of the class
+because neither source names it (ChEMBL calls it a DNA inhibitor), which is the conservative side.
+
+**Rule, fixed now.** A photosensitiser is removed from a page unless the drug itself has, for that disease, one of its
+twins, one of its descendants or one of its ontology neighbours, a PrimeKG indication or an Open Targets clinical
+record at phase 2 or later. In other words it is shown only where photodynamic therapy has actually been tried on
+that disease or next to it. Removed entries are listed under the page's note, as R5's, R9b's and R5d's are.
+
+**Criteria, fixed now (R5's).** (a) The removed subset must hit below 5 % on the benchmark (zero-shot 1–5) and on the
+nine areas, external reported; with fewer than 20 removed candidates in a test set the decision rests on the manual
+check. (b) 20 random removed website entries (seed 18), at most 2 wrong, where wrong = the drug is approved, a
+guideline treatment or in a phase 2–3 trial for that disease or a more specific form. **Reported:** the drugs in the
+class and where each source found them, entries and pages affected, and talaporfin on glioblastoma and on idiopathic
+pulmonary fibrosis.
+
+Implementation: `resources/photosensitisers.csv` (built by the script, not by hand), `evaluation/r18_check.py` →
+`docs/R18_PHOTOSENSITISERS.md`; `web/build.py` if adopted; DECISIONS P113.
+
+**R18b, «where it has been tried» widened (declared post hoc, before its own sample).** R18 passes at the bar, 2 of 20 wrong, and both errors are the same thing: porfimer sodium is indicated for non-small cell lung carcinoma, and «lung sarcomatoid carcinoma» and «lymphoepithelioma-like lung carcinoma» are subtypes of it that sit two ontology steps away, so the one-step neighbourhood missed them. In R18b the set of diseases where a photosensitiser counts as tried is the diseases it is indicated or trialled for, **their descendants**, their twins and their one-step ontology neighbours with the descendants of those. Same criteria, new sample of 20, seed 20.
+
+**Result (13-12-2026):** R18 adopted and deployed (P113), 381 entries on 311 pages, 2 of 20 wrong at a bar of 2. R18b not adopted: inert (14 entries) because porfimer sodium is indicated for the broad term «lung cancer».
+
+---
+
+## Registered 13-12-2026 (home PC), before any run: R13f, the last round of R13
+
+R13 was withdrawn after four rounds (P107). Each round found a real bug in the label reader, and the fifth failure is
+of its own kind: a disease named as a **risk** inside an indication sentence is read as the indication —
+«postmenopausal women with osteoporosis at high risk for fracture» as an indication for bone fracture, and «to reduce
+the risk of myocardial infarction, stroke, and unstable angina» as one for unstable angina.
+
+**Change, fixed now.** In `find()`, and only when R13 calls it (`strict_population=True`, which N4 does not use), a
+match is rejected when the text before it ends in «risk(s) of/for …» within 80 characters or «at … risk …» within 30.
+Nothing else changes: same class of pairs, same rule, same bar of **at most 1 of 20 wrong**, new sample, seed 22.
+
+**Stopping rule, fixed now.** This is the last round. If R13f fails, the idea is abandoned and recorded as abandoned;
+no sixth variant is registered, whatever the next sample's errors turn out to be. If it passes, the pairs are applied
+again and the item is released as R13f.
+
+DECISIONS P107 (the same row, updated).
+
 ## What to update after each item
 
 DECISIONS (new entries P41…, one per item), STATUS, the Claude Doc of the preprint (re-export to

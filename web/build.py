@@ -349,6 +349,14 @@ class DiseasePages:
         self.enzyme = enzyme_rules(gc)  # R5: enzyme-specific therapies -> the genes of their enzyme
         self.axis = enzyme_rules(gc, "axis_specific_drugs.csv")  # R9b (P103): organ-axis drugs -> their axis genes
         self.gene_tx = enzyme_rules(gc, "gene_therapy_drugs.csv")  # R5d (P108): nucleic-acid and gene therapies
+        # R18 (P113): photosensitisers do nothing without a laser; shown only where photodynamic therapy has been
+        # tried on the disease or next to it (`evaluation/r18_check.py` writes the pairs it keeps).
+        f_ps = ROOT / "data" / "eval" / "r18_website.parquet"
+        self.photo_block = defaultdict(set)
+        if f_ps.exists():
+            t_ps = pd.read_parquet(f_ps)
+            for d_, n_ in zip(t_ps.disease, t_ps.drug):
+                self.photo_block[int(d_)].add(str(n_))
         self.class_warnings = class_warning_rules(gc)  # R14 (P109): sourced class warnings, display only
         # R13c (P107): pairs a current single-substance US label already indicates; they are approved uses, not
         # candidates. Website only: the labels know today's answer and never enter the benchmark.
@@ -437,6 +445,7 @@ class DiseasePages:
         # R9b (P103): a drug of one organ axis (antithyroid agents, insulins) on a disease with genes, none of them
         # of that axis: methimazole on rheumatoid arthritis through Graves disease, insulin on multiple sclerosis
         # through type 1 diabetes. Same shape and same gene set as R5.
+        photo_names = self.photo_block.get(d, set())  # R18 (P113)
         # R5d (P108): an antisense, siRNA or gene therapy outside its own gene (nusinersen on Charcot-Marie-Tooth)
         gene_tx_block = {}
         if self.gene_tx:
@@ -460,7 +469,7 @@ class DiseasePages:
 
         def excluded(f):
             return (known_or_unfit(f) or f in marker_block or f in enzyme_block or f in axis_block
-                    or f in gene_tx_block)
+                    or f in gene_tx_block or g.name(f) in photo_names)
 
         # R8c (P91): on a non-neoplastic disease, an antineoplastic (L01) or endocrine-therapy (L02) drug whose
         # shared-genes line rests only on neoplasms is hidden (imatinib on pemphigus, doxorubicin on malformations).
@@ -497,6 +506,8 @@ class DiseasePages:
                     removed_axis.setdefault(g.name(f), axis_block[f])
                 elif f in gene_tx_block and not known_or_unfit(f):
                     removed_axis.setdefault(g.name(f), gene_tx_block[f])
+                elif g.name(f) in photo_names and not known_or_unfit(f):
+                    removed_axis.setdefault(g.name(f), "photodynamic therapy, not tried here")
                 continue
             seen += 1
             in_ext = [m for m in g.neighbors(f, INDICATION) if m in extensions]

@@ -1,4 +1,4 @@
-# Project status and how to continue (updated 13-12-2026, after the overnight run)
+# Project status and how to continue (updated 13-12-2026, morning)
 
 Hand-over document between sessions and computers. Read this first, then `README.md` and
 `docs/DECISIONS.md` (decision log with the validation status of every rule).
@@ -719,6 +719,29 @@ there and would harm retinopathy of prematurity), talaporfin on glioblastoma and
 temporal lobe epilepsy (sources named in the plan), cerliponase alfa on Parkinson disease and pegademase on
 pancreatic ductal adenocarcinoma (R16 cannot see the difference between «associated with» and «caused by», and R17's
 attempt removed real treatments).
+
+## 13 December 2026, morning (home PC)
+
+- **N4 rebuilt with the corrected label reader.** Five bugs were found and fixed in `sources/drug_status.py` over the
+  five rounds of R13, and N4 was rebuilt with all of them: only **3 pair labels change**, all three for the better
+  (fedratinib and pacritinib stop counting as indicated for acquired polycythemia vera — their labels say
+  *post*-polycythemia vera myelofibrosis — and a fluocinolone pair becomes «only in a combination product»).
+  `data/ext/pair_label.parquet` and `drug_status.parquet` are current again; 46 pages were rebuilt for it.
+- **R18 released (P113): photosensitisers.** A drug is one when ChEMBL's mechanism says «photosensit…» or
+  «photodynamic», or its US label indications mention laser light or photoactivation — seven drugs. It is shown only
+  where photodynamic therapy has been tried on the disease or one ontology step away. 381 entries on 311 pages, 0 of
+  28 benchmark hits in the removed subset, 2 of 20 wrong in the manual check at a bar of 2. **Talaporfin leaves
+  idiopathic pulmonary fibrosis and stays on glioblastoma**, where it is approved in Japan. R18b, which widened
+  «tried» to descendants, is inert (14 entries) and was not adopted.
+- **R13 released after five rounds, as R13f (P107).** It was released on 12-12, withdrawn this morning when the
+  corrected reader made it fail twice, and released again once the “risk” guard was registered with a stopping rule.
+  74 pairs on 55 pages; certolizumab pegol on psoriasis is among them. One known error ships with it and is named in
+  the doc: alendronic acid on «bone fracture».
+
+**The expert pages: 10 of 22 now have none of the entries the review flagged**, against 3 before this work started.
+Idiopathic pulmonary fibrosis joined the list this morning (its only candidate was talaporfin, so it now shows the
+R15 block instead). The bipolar disorder page still lists its antidepressants, but with the sourced warning the
+review asked for.
 
 ## Next steps
 

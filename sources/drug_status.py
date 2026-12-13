@@ -25,8 +25,9 @@ ROOT = Path(__file__).resolve().parent.parent
 FDA = ROOT / "data" / "raw" / "openfda"
 PRACT = ROOT / "data" / "raw" / "practical"
 # Negation tied to efficacy or use only («patients who do not respond to…» is an ordinary indication)
-NEG = re.compile(r"\b(not|no)\b[^.;]{0,40}\b(effective|efficacy|indicated|established|shown|demonstrated|recommended|"
-                 r"approved|active against|be used|intended|evaluated)\b|\bineffective\b", re.I)
+NEG = re.compile(r"\b(not|no)\b[^.;]{0,40}\b(effective|efficacy|indicated|established|shown|demonstrated|"
+                 r"recommended|approved|active against|be used|intended|evaluated)\b|\bineffective\b"
+                 r"|\bneither\b[^.;]{0,140}\bnor\b[^.;]{0,140}\b(established|shown|demonstrated|evaluated)\b", re.I)
 SENT = re.compile(r"(?<=[.;])\s+|\n+|•")  # not at «:» (a negation often introduces a list)
 
 
@@ -178,16 +179,30 @@ CUE = re.compile(r"\b(indicated|indication|treatment|treat|management|prevention
 QUAL = re.compile(r"\btype\s*(1|2|i|ii)\b", re.I)
 
 
-# A name must not be matched inside a longer hyphenated term: «non-small cell lung carcinoma» is not «small cell
-# lung carcinoma», «non-Hodgkin lymphoma» is not «Hodgkin lymphoma» (bug found on 12-12-2026, R13).
 def _pat(s):
-    return r"(?<![a-z])(?<![a-z]-)" + re.escape(s) + r"(?:s|es)?(?![a-z])"
+    return r"(?<![a-z])" + re.escape(s) + r"(?:s|es)?(?![a-z])"
+
+
+# A name must not be matched after a prefix that makes it another entity: «non-small cell lung carcinoma» is not
+# «small cell lung carcinoma», «post-polycythemia vera myelofibrosis» is not polycythemia vera (bug found 12-12-2026,
+# R13). Other hyphenated prefixes name a subtype and do count: «ADA-SCID» is a severe combined immunodeficiency
+# (narrowed on 13-12-2026, after the first version cost N4 that pair).
+PREFIX = re.compile(r"\b(?:non|post|pre|pseudo)-(?:[a-z]+(?:[\s-][a-z]+){0,3}[\s-]*)?$", re.I)
 
 
 # «indicated for X in adult patients with Y»: Y is the population, not the indication (bug found on 12-12-2026, R13).
 # The «in» is required: «treatment of adult patients with plaque psoriasis» *is* the indication (R13b was too broad).
+# Only R13 uses it (strict_population=True): it asks whether a candidate is already approved and wants precision.
+# N4 asks whether a known indication is confirmed by the label and wants recall; with the guard on, 262 pairs such as
+# «to improve glycemic control in adults with type 2 diabetes mellitus» stopped being confirmed (checked 13-12-2026).
 POPULATION = re.compile(r"\bin\b[^.;]{0,20}\b(patients?|adults?|children|subjects|individuals|people)\b[^.;]{0,20}"
                         r"\bwith\b[^.;]{0,30}$", re.I)
+
+
+# R13f: a disease named as a RISK inside an indication is not the indication: «postmenopausal women with
+# osteoporosis at high risk for fracture» does not indicate the drug for a fracture, and «to reduce the risk of
+# myocardial infarction, stroke, and unstable angina» does not indicate it for unstable angina.
+RISK = re.compile(r"\brisks?\b[^.;]{0,10}\b(of|for)\b[^.;]{0,80}$|\bat\b[^.;]{0,20}\brisk\b[^.;]{0,30}$", re.I)
 
 
 def _qualifier_ok(sentence, names):
@@ -199,7 +214,7 @@ def _qualifier_ok(sentence, names):
     return not got or bool(want & got)
 
 
-def find(text, names, broader=False):
+def find(text, names, broader=False, strict_population=False):
     """(found, negated, confirming sentence): the disease named in `text`; negated if every sentence naming it is
     negated; confirmed only by a sentence where it follows an indication cue («indicated for», «treatment of»…) within
     120 characters. A broader term preceded by «forms of» («relapsing forms of multiple sclerosis») does not confirm."""
@@ -220,7 +235,8 @@ def find(text, names, broader=False):
             continue
         neg_all = False
         cues = [m.end() for m in CUE.finditer(sent)]
-        close = [s for i, s in spans if any(0 <= i - c <= 120 for c in cues) and not POPULATION.search(sent[:i])]
+        close = [s for i, s in spans if any(0 <= i - c <= 120 for c in cues) and not PREFIX.search(sent[:i])
+                 and not (strict_population and (POPULATION.search(sent[:i]) or RISK.search(sent[:i])))]
         if close and _qualifier_ok(sent, close):
             return True, False, sent.strip()[:300]
     if not seen:
