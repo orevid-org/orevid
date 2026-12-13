@@ -17,7 +17,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 FDA = ROOT / "data" / "raw" / "openfda"
 DEST = ROOT / "data" / "ext" / "fda_safety.parquet"
-SECTIONS = ("contraindications", "boxed_warning", "warnings_and_cautions", "warnings")
+SECTIONS = ("contraindications", "boxed_warning", "warnings_and_cautions", "warnings", "precautions")
+# R20b (P115): older labels keep «lowers the seizure threshold» in PRECAUTIONS, loxapine's among them.
 LIMIT = 20000  # characters kept per section (warnings sections are long; the matched sentence must be inside)
 
 

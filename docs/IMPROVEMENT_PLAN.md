@@ -2043,6 +2043,75 @@ again and the item is released as R13f.
 
 DECISIONS P107 (the same row, updated).
 
+---
+
+## Registered 13-12-2026 (home PC), before any run: R19 (MONDO's own hierarchy for the specific-therapy rules) and R17b
+
+**Origin.** R17 was not adopted (P112) because two of the five candidates it newly removed in the benchmark were
+real treatments: pegademase on «congenital combined immunodeficiency» and sebelipase alfa on «lysosomal lipid storage
+disorder». Both are umbrella terms whose specific disease is a descendant — adenosine deaminase deficiency, lysosomal
+acid lipase deficiency — and GenCC does link the gene to the specific disease. The rules never saw it:
+`sources/hierarchy.py` is built from Open Targets parents and reaches 36 descendants of «congenital combined
+immunodeficiency», **without** adenosine deaminase deficiency, while MONDO's own `is_a` reaches 67 **with** it.
+
+**R19, fixed now.** The descendant set used by the gene test of R5, R9b, R5d and R16 — and only there; page
+navigation and every other use of `sources/hierarchy.py` stay as they are — is taken from MONDO's `is_a` graph
+(`data/raw/mondo/mondo.obo`), mapped to graph nodes through their MONDO ids, in union with the current one. The
+union, never the replacement, so no descendant that the rules see today is lost.
+
+**Criteria for R19, fixed now.** It can only make the gene sets larger and so remove **less**, so the risk is losing
+good removals. (a) Report the entries it brings back, with the hit rate of that subset on the benchmark, the areas
+and the external exam. (b) Manual check of 20 random brought-back entries (seed 23): wrong = the drug should have
+stayed removed, that is its gene has nothing to do with the disease, its twins or its descendants. At most 2 of 20
+wrong. Released only if (b) passes.
+
+**R17b, conditional and fixed now.** If R19 is released, R17 is run again on top of it, unchanged in every other
+respect: the gene test asks GenCC whether the gene causes the disease, pages with no GenCC-supported gene are left
+alone, and the criteria are R17's — the newly removed subset below 5 % on the benchmark and on the areas, and 20
+random newly removed entries (seed 24) with at most 2 wrong. **Reported:** whether pegademase on congenital combined
+immunodeficiency and sebelipase alfa on lysosomal lipid storage disorder are kept this time, and cerliponase alfa on
+Parkinson disease and pegademase on pancreatic ductal adenocarcinoma.
+
+Implementation: `sources/hierarchy.py` (`mondo_children`), `web/build.py`, `evaluation/r19_check.py` →
+`docs/R19_MONDO_HIERARCHY.md` and `docs/R17B_GENCC_GENES.md`; DECISIONS P114 (R19) and P112 (R17b, same row).
+
+---
+
+## Registered 13-12-2026 (home PC), before any run: R20 (drugs that lower the seizure threshold, on the epilepsies)
+
+**Origin.** Loxapine sits on the temporal lobe epilepsy page with no warning, and the review named it. R14 could not
+cover it because the sentence was not in the four safety sections we had cached for loxapine and chlorpromazine; it
+is there for 79 other drugs, which is enough to make the rule per-drug and sourced by each drug's own label instead
+of by a hand-written class.
+
+**Why this is not R10.** R10 (P102) flagged a candidate whenever any safety section named the page's disease, and it
+failed because a label names a disease when the drug is used in it or near it. R20 names one hazard, matches it to
+one family of diseases, quotes the sentence, and **removes nothing**: it is a risk note, like R14's.
+
+**Class, fixed now.** A drug is in it when `contraindications`, `boxed_warning`, `warnings_and_cautions` or
+`warnings` of a current single-substance US label contains a sentence matching `(lower|reduce)\w* (the )?(seizure|
+convulsive) threshold`, or «history of seizures» within 120 characters of «caution». The sentence found is the one
+quoted on the page, with the label's name and its DailyMed link.
+
+**Scope, fixed now.** Pages whose disease is «epilepsy», «seizure» or a descendant of either under R19's hierarchy
+(MONDO's `is_a` in union with the Open Targets parents), or whose name contains «epilep» or «seizure». Nothing else.
+
+**Rule, fixed now (display only).** A shown candidate or direct extension of such a page that is in the class gets a
+risk note saying the label warns it can lower the seizure threshold, with the quoted sentence and the link. Nothing
+is removed and nothing is reordered, so no hit rate can move and none is measured.
+
+**Check, fixed now.** 20 random notes (seed 25): right = the quoted sentence is about seizures or the convulsive
+threshold and the page's disease is an epilepsy or a seizure disorder; wrong = either is false, for instance a
+sentence that only mentions seizures as an adverse event of the drug in another context. At most 2 of 20 wrong.
+**Reported:** drugs in the class, pages and notes, and loxapine on temporal lobe epilepsy.
+
+Implementation: `evaluation/r20_seizure.py` → `data/ext/seizure_warnings.parquet`, `docs/R20_SEIZURE.md`;
+`web/build.py`, `app.js` and i18n if released; DECISIONS P115.
+
+**R20b, the scope and the cache (declared post hoc, before its own sample).** R20 failed 8 of 20, all of them pages that are not epilepsies: «descendants of epilepsy or seizure» under MONDO's hierarchy includes spastic paraplegias, Charcot-Marie-Tooth variants and intellectual disability. In R20b a page is in scope when **its current HPO annotations include a seizure phenotype** (HP:0001250 «Seizure» or a descendant of it) or its name contains «epilep» or «seizure». The class gains the labels' `precautions` section, which is where older labels, loxapine's among them, keep the sentence. Same rule, same bar of at most 2 of 20 wrong, new sample, seed 26.
+
+**R20c, the narrowest scope, and the last attempt (declared post hoc, before its own sample).** R20b failed 11 of 20: HPO annotates a seizure phenotype for any syndrome in which seizures have been reported, so Behçet disease and autism came into scope and the note landed on prednisone and risperidone, which treat them. In R20c a page is in scope **only when its own name contains «epilep», «seizure», «spasms» or «convulsi»** — nothing from the ontology, nothing from the phenotypes. Same class, same rule, same bar of at most 2 of 20 wrong, new sample, seed 27. **Stopping rule: if R20c fails, the idea is abandoned and recorded as abandoned; no fourth variant.**
+
 ## What to update after each item
 
 DECISIONS (new entries P41…, one per item), STATUS, the Claude Doc of the preprint (re-export to

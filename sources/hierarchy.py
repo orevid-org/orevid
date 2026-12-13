@@ -69,3 +69,36 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def mondo_children(g):
+    """R19 (P114): {disease node: [child nodes]} from MONDO's own `is_a` graph, mapped through MONDO ids.
+    `load()` is built from Open Targets parents and misses links MONDO has — adenosine deaminase deficiency is not
+    reachable from «congenital combined immunodeficiency» there, and it is here."""
+    import collections
+    from pathlib import Path as _P
+    kids_id, cur = collections.defaultdict(list), None
+    obo = _P(__file__).resolve().parent.parent / "data" / "raw" / "mondo" / "mondo.obo"
+    for line in open(obo, encoding="utf-8"):
+        if line.startswith("id: MONDO:"):
+            cur = line[4:17]
+        elif cur and line.startswith("is_a: MONDO:"):
+            kids_id[line[6:19]].append(cur)
+    node_of, ids_of = {}, {}
+    import numpy as np
+    for x in np.flatnonzero(g.types == "disease"):
+        x = int(x)
+        ids = [f"MONDO:{int(p):07d}" for p in str(g.nodes.node_id[x]).split("_") if str(p).isdigit()]
+        ids_of[x] = ids
+        for i in ids:
+            node_of.setdefault(i, x)
+    out = collections.defaultdict(list)
+    for x, ids in ids_of.items():
+        seen = set()
+        for i in ids:
+            for c in kids_id.get(i, ()):
+                n = node_of.get(c)
+                if n is not None and n != x and n not in seen:
+                    seen.add(n)
+                    out[x].append(n)
+    return out

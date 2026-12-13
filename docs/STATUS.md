@@ -1,4 +1,4 @@
-# Project status and how to continue (updated 13-12-2026, morning)
+# Project status and how to continue (updated 13-12-2026, midday)
 
 Hand-over document between sessions and computers. Read this first, then `README.md` and
 `docs/DECISIONS.md` (decision log with the validation status of every rule).
@@ -742,6 +742,29 @@ attempt removed real treatments).
 Idiopathic pulmonary fibrosis joined the list this morning (its only candidate was talaporfin, so it now shows the
 R15 block instead). The bipolar disorder page still lists its antidepressants, but with the sourced warning the
 review asked for.
+
+## 13 December 2026, midday (home PC)
+
+Three more items, two of them negative, and the negatives are the useful part.
+
+- **R19 released (P114).** The descendant set of the specific-therapy rules takes MONDO's own `is_a` graph in union
+  with the Open Targets parents; page navigation is untouched. «Congenital combined immunodeficiency» goes from 36
+  descendants to 188, adenosine deaminase deficiency among them. On the pages it changes one entry, and that one was
+  a wrong removal (insulin glargine on hereditary chronic pancreatitis, which causes pancreatogenic diabetes).
+- **R17b not adopted, GenCC closed (P112).** On the fairer hierarchy GenCC keeps pegademase on congenital combined
+  immunodeficiency, but sebelipase alfa on «lysosomal lipid storage disorder» is still removed, and it is a real
+  treatment: 1 of 5 newly removed benchmark candidates, 20 % against the 5 % allowed. Cerliponase alfa stays on the
+  Parkinson disease page. No third variant.
+- **R20 abandoned after three scopes (P115).** A drug whose label says it can lower the seizure threshold, warned
+  about on the epilepsies. The scope failed twice (MONDO's «epilepsy» branch pulls in spastic paraplegias; HPO's
+  seizure phenotype pulls in Behçet disease and autism, where the note landed on prednisone and risperidone, their
+  treatments). The third scope, the page's own name, passes the check as written — and 12 of its 20 notes would say
+  something false, because lorazepam's sentence is about «other drugs that lower the seizure threshold» and
+  lorazepam treats seizures. The check asked whether the sentence was about seizures, not whether it blamed this
+  drug. Abandoned by the stopping rule registered before the round. **Kept: `precautions` is now in the safety
+  cache** (252,488 labels), which is where older labels keep such sentences.
+
+Loxapine therefore stays on the temporal lobe epilepsy page, with the reason written down.
 
 ## Next steps
 

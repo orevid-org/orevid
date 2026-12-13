@@ -344,6 +344,13 @@ class DiseasePages:
         for a_, b_ in zip(h.parent.astype(int), h.child.astype(int)):
             self.parents[b_].append(a_)
             self.children[a_].append(b_)
+        # R19 (P114): the gene test of the specific-therapy rules walks MONDO's own is_a in union with the above;
+        # navigation keeps `self.children`, which is what the «more specific forms» list shows.
+        from sources.hierarchy import mondo_children
+        mc = mondo_children(gc)
+        self.children_genes = defaultdict(list)
+        for d_ in set(self.children) | set(mc):
+            self.children_genes[d_] = sorted(set(self.children.get(d_, [])) | set(mc.get(d_, [])))
         self.n_genes = np.diff(self.g.M(GENES_ALL).indptr)
         self.markers = marker_rules(gc, self.children, self.targets_f)
         self.enzyme = enzyme_rules(gc)  # R5: enzyme-specific therapies -> the genes of their enzyme
@@ -438,7 +445,7 @@ class DiseasePages:
         # or a more specific form (cerliponase alfa, TPP1, not for Gaucher; nusinersen, SMN2, not for ATP7A SMA).
         enzyme_block = {}
         if self.enzyme:
-            genes_d = {x for m in {d} | self.descendant_set(d) | set(dt) for x in g.neighbors(m, GENES_SPECIFIC)}
+            genes_d = {x for m in {d} | self.descendant_set_genes(d) | set(dt) for x in g.neighbors(m, GENES_SPECIFIC)}
             enzyme_block = {f: "/".join(sorted(g.name(x) for x in gs)) for f, gs in self.enzyme.items()
                             if genes_d and not gs & genes_d}  # no gene known: the enzyme cannot be ruled out
         removed_enzyme = {}
@@ -449,13 +456,13 @@ class DiseasePages:
         # R5d (P108): an antisense, siRNA or gene therapy outside its own gene (nusinersen on Charcot-Marie-Tooth)
         gene_tx_block = {}
         if self.gene_tx:
-            genes_t = genes_d if self.enzyme else {x for m in {d} | self.descendant_set(d) | set(dt)
+            genes_t = genes_d if self.enzyme else {x for m in {d} | self.descendant_set_genes(d) | set(dt)
                                                    for x in g.neighbors(m, GENES_SPECIFIC)}
             gene_tx_block = {f: "/".join(sorted(g.name(x) for x in gs)) for f, gs in self.gene_tx.items()
                              if genes_t and not gs & genes_t}
         axis_block = {}
         if self.axis:
-            genes_a = genes_d if self.enzyme else {x for m in {d} | self.descendant_set(d) | set(dt)
+            genes_a = genes_d if self.enzyme else {x for m in {d} | self.descendant_set_genes(d) | set(dt)
                                                    for x in g.neighbors(m, GENES_SPECIFIC)}
             axis_block = {f: "/".join(sorted(g.name(x) for x in gs)) for f, gs in self.axis.items()
                           if genes_a and not gs & genes_a}
@@ -613,6 +620,16 @@ class DiseasePages:
             if m not in seen:
                 seen.add(m)
                 stack.extend(self.children.get(m, []))
+        return seen
+
+    def descendant_set_genes(self, d):
+        """R19 (P114): descendants for the gene test, MONDO's is_a in union with the Open Targets parents."""
+        seen, stack = set(), list(self.children_genes.get(d, []))
+        while stack:
+            m = stack.pop()
+            if m not in seen:
+                seen.add(m)
+                stack.extend(self.children_genes.get(m, []))
         return seen
 
     def descendants(self, d):
