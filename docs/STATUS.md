@@ -1,4 +1,4 @@
-# Project status and how to continue (updated 13-12-2026, midday)
+# Project status and how to continue (updated 17-12-2026)
 
 Hand-over document between sessions and computers. Read this first, then `README.md` and
 `docs/DECISIONS.md` (decision log with the validation status of every rule).
@@ -765,6 +765,23 @@ Three more items, two of them negative, and the negatives are the useful part.
   cache** (252,488 labels), which is where older labels keep such sentences.
 
 Loxapine therefore stays on the temporal lobe epilepsy page, with the reason written down.
+
+## 17 December 2026: the first expert letters are out
+
+Twenty-three letters were sent from contact@orevid.org, none of them automated and each one personal.
+
+- **Three on a disease page** (`docs/outreach/E2_correus_bons.md`): Mulero (Diamond-Blackfan, in Spanish),
+  Santamaría (Parkinson, in Spanish, with the page's own noise named in the letter) and Julià (rheumatoid arthritis,
+  in Catalan, asking about shared-gene transfer rather than selling the page). Three other contacts were dropped with
+  the reason recorded: hepatoblastoma proposes the standard regimen as if it were novel, alopecia areata is too thin,
+  and temporal lobe epilepsy proposes the antiepileptics the expert already uses.
+- **Twenty on the method** (`docs/outreach/E3_estranger.md`): graph and Mendelian-randomisation groups, prospective
+  validators, open-resource builders, repurposing economics and rare disease. Their disease pages were checked first
+  and none of them held up, so the letters lead with the benchmark and the register of failed rules, and each asks
+  one concrete question about the weakness that touches that person's own work.
+
+What to expect next: replies, and almost certainly a list of errors. Each one should go through the usual route -
+registered in `docs/IMPROVEMENT_PLAN.md` with its criteria before anything is changed.
 
 ## Next steps
 
