@@ -616,6 +616,7 @@ async function route() {
     else if (h === "#/about") showAbout();
     else if (h === "#/legal") showLegal();
     else { document.querySelector(".search").classList.remove("compact"); document.getElementById("view").innerHTML = ""; document.title = "OREVID"; }
+    if (window.countPage) window.countPage();  // only now does the title name the page we are on
   } catch (e) {
     showError(e);
   }
